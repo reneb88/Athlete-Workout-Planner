@@ -162,7 +162,14 @@ export function SkillEditor({ skill, onClose, onSaved }) {
   // Combos & routines this trick unlocks (stored on the combo as a readiness checkpoint).
   const [comboIds, setComboIds] = useState(() => combos.filter((c) => skill.id && c.checkpoints.includes(skill.id)).map((c) => c.id));
 
+  // What still has to be filled in. A new challenge needs its whole place in the library: category, subcategory, family and name.
+  const missing = !f.name.trim() ? 'Type the trick name'
+    : !f.category ? 'Choose a master category'
+    : isNew && !String(f.subcategory || '').trim() ? 'Choose a subcategory'
+    : !f.family.trim() ? 'Choose a skill family' : '';
+
   async function save() {
+    if (missing) return;
     const body = { ...f };
     // Position is changed with the Step controls (saved straight away), so never send a stale step number.
     delete body.sequence;
@@ -190,8 +197,8 @@ export function SkillEditor({ skill, onClose, onSaved }) {
   return (
     <Modal title={isNew ? 'Add challenge' : `Edit ${skill.id}`} onClose={onClose} wide
       footer={<><button className="btn ghost" onClick={onClose}>Cancel</button>
-        {(!f.name.trim() || !f.family.trim()) && <span className="muted small">{!f.family.trim() ? 'Choose a skill family' : 'Type the challenge name'} to save</span>}
-        <button className="btn primary" disabled={!f.name.trim() || !f.category || !f.family.trim()} onClick={save}>Save</button></>}>
+        {missing && <span className="muted small">{missing} to save</span>}
+        <button className="btn primary" disabled={!!missing} onClick={save}>Save</button></>}>
       <div className="form-grid">
         <Field label="Master category">
           <select className="select" value={f.category} onChange={(e) => setF((x) => ({ ...x, category: e.target.value, subcategory: '' }))}>
@@ -297,7 +304,7 @@ export function SkillEditor({ skill, onClose, onSaved }) {
 }
 
 /** Pick an existing name from a list, or choose "New…" and type one. */
-function PickOrNew({ value, options, onChange, placeholder, what, disabled }) {
+export function PickOrNew({ value, options, onChange, placeholder, what, disabled }) {
   const [typing, setTyping] = useState(() => !!value && !options.includes(value));
   if (typing || (value && !options.includes(value))) {
     return (

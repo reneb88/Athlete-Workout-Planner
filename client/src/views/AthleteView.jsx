@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../api.js';
 import { Check, Confirm, Disclosure, Empty, Field, GifThumb, Icon, Modal, ReTags, Seg, SortableList, VideoModal, useApp, useOpenSet } from '../components.jsx';
-import { athleteView, familyHomes, groupByType, noteVideos, comboMove, movesOf, parseMove, skillMove, dbDate, fmtDay, newSincePrint, prereqText, buildTree, buildsOnMap, famId, familyKey, familyName, familySkills, isVariant, skillLabel, splitVideo } from '../util.js';
+import { CATEGORIES, athleteView, familyHomes, groupByType, noteVideos, comboMove, movesOf, parseMove, skillMove, dbDate, fmtDay, newSincePrint, prereqText, buildTree, buildsOnMap, famId, familyKey, familyName, familySkills, isVariant, skillLabel, splitVideo } from '../util.js';
 import { go } from '../App.jsx';
 import { exportPdf } from '../pdf.js';
 import { PrintSheet } from '../printing.jsx';
 import SkillPicker from '../SkillPicker.jsx';
+import { PickOrNew } from './Library.jsx';
 
 export default function AthleteView({ athleteId, publicToken, initial }) {
   // Opened through an athlete's private link: their own view, nothing to edit except ticking things off.
@@ -368,7 +369,15 @@ function CoachNotes({ athlete, notes, onChange, onPlay, readOnly }) {
     await run(() => Promise.resolve(), `Added ${todo.length} to ${athlete.name.split(' ')[0]}’s coach notes`);
     setPicking(false);
   };
-  const save = async ({ toLibrary, updateLibrary, ...note }) => {
+  const save = async ({ toLibrary, updateLibrary, libCategory, libSubcategory, libFamily, ...note }) => {
+    // A working skill written here also goes into the Skill Library, filed where the coach chose.
+    if (note.kind === 'skill' && !note.skill_id && toLibrary) {
+      const created = await run(() => api.createSkill({
+        category: libCategory, subcategory: libSubcategory.trim(), family: libFamily.trim(), name: note.title.trim(),
+        teaching_notes: note.notes || '', video_url: (note.videos || [])[0]?.url || '',
+      }), `“${note.title.trim()}” added to the Skill Library`);
+      note.skill_id = created.id;
+    }
     // Combos and routines can live in the Combo Library too, so they can be given to other athletes later.
     if (note.kind !== 'skill') {
       const lib = { name: note.title.trim() || 'Untitled', kind: note.kind === 'routine' ? 'routine' : 'combo', notes: note.notes, video_url: (note.videos || [])[0]?.url || note.video_url || '' };
@@ -493,9 +502,10 @@ function NoteEditor({ note, onSave, onClose }) {
   // Older notes kept one video in video_url — fold it into the list of videos.
   const [f, setF] = useState(() => ({ combo_id: '', skill_id: '', ...note,
     videos: [...(note.video_url ? [{ label: 'Video', url: note.video_url }] : []), ...(note.videos || [])], video_url: '',
-    toLibrary: !note.combo_id, updateLibrary: false }));
+    toLibrary: note.kind === 'skill' ? !note.id && !note.skill_id : !note.combo_id, updateLibrary: false,
+    libCategory: 'Manipulation', libSubcategory: '', libFamily: '' }));
   const linked = f.combo_id ? comboById[f.combo_id] : null;
-  const nameClash = !f.combo_id && f.toLibrary && f.title.trim() && combos.find((c) => c.name.trim().toLowerCase() === f.title.trim().toLowerCase());
+  const nameClash = f.kind !== 'skill' && !f.combo_id && f.toLibrary && f.title.trim() && combos.find((c) => c.name.trim().toLowerCase() === f.title.trim().toLowerCase());
   const fromLibrary = (id) => {
     const c = comboById[id];
     if (!c) return;
@@ -503,11 +513,20 @@ function NoteEditor({ note, onSave, onClose }) {
   };
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e?.target ? e.target.value : e }));
   const ordered = f.kind !== 'skill';
+  // Filing a new working skill in the Skill Library: every detail is required.
+  const skillToLib = f.kind === 'skill' && !f.skill_id && f.toLibrary;
+  const libSubs = [...new Set(skills.filter((s) => s.category === f.libCategory).map((s) => s.subcategory).filter(Boolean))].sort();
+  const libFams = [...familyHomes(skills).values()].map((h) => h.name).sort((a, b) => a.localeCompare(b));
+  const missing = f.kind === 'skill' && !f.title.trim() ? 'Type the trick name'
+    : !f.title.trim() && !f.notes.trim() ? 'Add a title or notes'
+    : skillToLib && !f.libSubcategory.trim() ? 'Choose a subcategory'
+    : skillToLib && !f.libFamily.trim() ? 'Choose a skill family' : '';
   const options = useMemo(() => [...new Set(skills.map((s) => (s.name.toLowerCase() === s.family.toLowerCase() ? skillLabel(s) : `${s.family} – ${skillLabel(s)}`)))].sort(), [skills]);
   return (
     <Modal title={note.id ? 'Edit note' : 'New note'} onClose={onClose} wide
       footer={<><button className="btn ghost" onClick={onClose}>Cancel</button>
-        <button className="btn primary" disabled={!f.title.trim() && !f.notes.trim()} onClick={() => onSave(f)}>Save</button></>}>
+        {missing && <span className="muted small">{missing} to save</span>}
+        <button className="btn primary" disabled={!!missing} onClick={() => onSave(f)}>Save</button></>}>
       <Field label="Type">
         <Seg value={f.kind} onChange={set('kind')} options={[{ value: 'skill', label: 'Working skill' }, { value: 'combo', label: 'Combo' }, { value: 'routine', label: 'Routine' }]} />
       </Field>
@@ -519,7 +538,7 @@ function NoteEditor({ note, onSave, onClose }) {
           </select>
         </Field>
       )}
-      <Field label="Title"><input value={f.title} onChange={set('title')} autoFocus
+      <Field label={f.kind === 'skill' ? 'Trick name' : 'Title'}><input value={f.title} onChange={set('title')} autoFocus
         placeholder={f.kind === 'routine' ? 'e.g. Single rope freestyle 2027' : f.kind === 'combo' ? 'e.g. Toad combo' : 'e.g. Triple under'} /></Field>
       {ordered ? (
         <Field group label="Moves in order" hint="Drag ⋮⋮ or use the arrows to reorder. Shown numbered on the athlete’s page and printout.">
@@ -533,6 +552,31 @@ function NoteEditor({ note, onSave, onClose }) {
       <Field group label="Videos" hint="The library demo is linked automatically. Add your own: practice clips, a run-through of their routine…">
         <VideosEditor note={f} onChange={(videos) => setF((x) => ({ ...x, videos }))} />
       </Field>
+      {f.kind === 'skill' && !f.skill_id && (
+        <>
+          <label className="opt">
+            <input type="checkbox" checked={f.toLibrary} onChange={(e) => setF((x) => ({ ...x, toLibrary: e.target.checked }))} />
+            Also add to the Skill Library, so I can give it to other athletes later
+          </label>
+          {f.toLibrary && (
+            <div className="form-grid">
+              <Field label="Master category">
+                <select className="select" value={f.libCategory} onChange={(e) => setF((x) => ({ ...x, libCategory: e.target.value, libSubcategory: '' }))}>
+                  {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
+                </select>
+              </Field>
+              <Field label="Subcategory">
+                <PickOrNew value={f.libSubcategory} options={libSubs} placeholder="New subcategory name" what="subcategory"
+                  onChange={(v) => setF((x) => ({ ...x, libSubcategory: v }))} />
+              </Field>
+              <Field label="Skill family">
+                <PickOrNew value={f.libFamily} options={libFams} placeholder="New family name" what="family"
+                  onChange={(v) => setF((x) => ({ ...x, libFamily: v }))} />
+              </Field>
+            </div>
+          )}
+        </>
+      )}
       {ordered && !linked && (
         <label className="opt">
           <input type="checkbox" checked={f.toLibrary} onChange={(e) => setF((x) => ({ ...x, toLibrary: e.target.checked }))} />
