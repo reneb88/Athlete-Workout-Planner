@@ -144,7 +144,7 @@ export default function Library() {
   );
 }
 
-export function SkillEditor({ skill, onClose }) {
+export function SkillEditor({ skill, onClose, onSaved }) {
   const { skills, combos, run } = useApp();
   const isNew = !skill.id;
   const [f, setF] = useState({
@@ -182,6 +182,8 @@ export function SkillEditor({ skill, onClose }) {
         await run(() => api.updateCombo(c.id, { checkpoints: want ? [...c.checkpoints, sid] : c.checkpoints.filter((x) => x !== sid) }));
       }
     }
+    // Let the screen that opened the editor use the new challenge (the Designer ticks it into the workout).
+    if (isNew && onSaved && saved?.id) onSaved(saved);
     onClose();
   }
 

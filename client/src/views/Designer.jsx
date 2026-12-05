@@ -212,6 +212,10 @@ export default function Designer({ initialAthlete }) {
           <h1>Workout Designer</h1>
           <p className="muted">Choose athletes, tick progressions or single challenges, then save.</p>
         </div>
+        <button className="btn primary" title="Add a new challenge to the Master Library and tick it into this workout"
+          onClick={() => setEditing({})}>
+          <Icon name="plus" size={18} /> New challenge
+        </button>
       </div>
 
       {/* ---------- Athlete picker ---------- */}
@@ -472,7 +476,10 @@ export default function Designer({ initialAthlete }) {
         <SaveTemplateModal onClose={() => setModal(null)}
           onSave={async (name, description) => { const r = await run(() => api.createTemplate({ name, description, ...payload() }), `Template “${name}” saved`); setTemplateId(r.id); setLoadedFrom(`Template: ${name}`); setModal(null); }} />
       )}
-      {editing && <SkillEditor skill={editing} onClose={() => setEditing(null)} />}
+      {editing && (
+        <SkillEditor skill={editing} onClose={() => setEditing(null)}
+          onSaved={(s) => { setSkills([s.id], true); toast(`“${s.name}” is in the library and ticked into this workout`); }} />
+      )}
       {modal === 'clear' && (
         <Confirm text="Clear every challenge and combo from the designer? Nothing is saved until you press Save." confirmLabel="Clear"
           onConfirm={() => { setWork(emptyWork()); setDirty(true); setLoadedFrom(null); setTemplateId(null); }} onClose={() => setModal(null)} />
