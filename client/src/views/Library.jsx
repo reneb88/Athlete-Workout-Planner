@@ -90,7 +90,7 @@ export default function Library() {
                 <Disclosure key={f.key} level={2} open={isOpen(f.key)} onToggle={() => tree.toggle(f.key)}
                   header={<><h4>{f.name}</h4>{buildsOn[familyKey(f.skills[0])] && <span className="tag back">Builds on {buildsOn[familyKey(f.skills[0])].join(', ')}</span>}<span className="count">{f.skills.length}</span>
                     <button className="btn ghost sm push" onClick={(e) => { e.stopPropagation(); setFamVideo(f); }}>
-                      <Icon name="play" size={16} /> Family video</button>
+                      <Icon name="play" size={16} /> One video, timed steps</button>
                     <button className="btn ghost sm" onClick={(e) => { e.stopPropagation(); setEditing({ category: c.name, subcategory: s.name, family: f.name }); }}>
                       <Icon name="plus" size={18} /> Add step</button></>}>
                   <SortableList className="skill-list" items={f.skills} enabled={!searching}
@@ -149,7 +149,7 @@ export function SkillEditor({ skill, onClose, onSaved }) {
   const isNew = !skill.id;
   const [f, setF] = useState({
     category: 'Manipulation', subcategory: '', family: '', name: '', target: '', level: '', sequence: '',
-    prerequisites: [], related: '', video_url: '', gif_url: '', teaching_notes: '', common_mistakes: '', review_notes: '', leads_to: '', required_elements: '', ...skill,
+    prerequisites: [], related: '', video_url: '', video_kind: '', gif_url: '', teaching_notes: '', common_mistakes: '', review_notes: '', leads_to: '', required_elements: '', ...skill,
   });
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e?.target ? e.target.value : e }));
   const subs = [...new Set(skills.filter((s) => s.category === f.category).sort((a, b) => a.sort_order - b.sort_order).map((s) => s.subcategory).filter(Boolean))];
@@ -249,6 +249,12 @@ export function SkillEditor({ skill, onClose, onSaved }) {
         <Field label="Related manipulation"><input value={f.related} onChange={set('related')} /></Field>
         <Field label="Video link" hint="YouTube, Vimeo or a direct .mp4 link">
           <input type="url" inputMode="url" value={f.video_url} onChange={set('video_url')} placeholder="https://" />
+        </Field>
+        <Field label="What the video shows">
+          <select className="select" value={f.video_kind || ''} onChange={set('video_kind')}>
+            <option value="">A clip of the skill</option>
+            <option value="howto">How to do the skill (full lesson)</option>
+          </select>
         </Field>
         <Field label="GIF link" hint="An animated GIF of the skill (shows as a small moving preview)">
           <div className="gif-field">

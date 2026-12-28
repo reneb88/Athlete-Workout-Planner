@@ -70,6 +70,10 @@ export function matchesSearch(skill, q) {
   return q.toLowerCase().split(/\s+/).filter(Boolean).every((t) => hay.includes(t));
 }
 
+/** What a skill's video is called: a full lesson ("How to do the skill") or a short clip. */
+export const HOWTO = 'How to do the skill';
+export const isHowTo = (s) => s?.video_kind === 'howto';
+
 export function skillLabel(s) {
   return s ? `${s.name}${s.target ? ` – ${s.target}` : ''}` : '';
 }

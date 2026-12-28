@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../api.js';
 import { Check, Confirm, Disclosure, Empty, Field, GifThumb, Icon, Modal, ReTags, Seg, SortableList, VideoModal, useApp, useOpenSet } from '../components.jsx';
-import { CATEGORIES, athleteView, familyHomes, groupByType, noteVideos, comboMove, movesOf, parseMove, skillMove, dbDate, fmtDay, newSincePrint, prereqText, buildTree, buildsOnMap, famId, familyKey, familyName, familySkills, isVariant, skillLabel, splitVideo } from '../util.js';
+import { CATEGORIES, HOWTO, isHowTo, athleteView, familyHomes, groupByType, noteVideos, comboMove, movesOf, parseMove, skillMove, dbDate, fmtDay, newSincePrint, prereqText, buildTree, buildsOnMap, famId, familyKey, familyName, familySkills, isVariant, skillLabel, splitVideo } from '../util.js';
 import { go } from '../App.jsx';
 import { exportPdf } from '../pdf.js';
 import { PrintSheet } from '../printing.jsx';
@@ -119,8 +119,8 @@ export default function AthleteView({ athleteId, publicToken, initial }) {
                 {(() => {
                   const bases = [...new Set(f.skills.map((x) => splitVideo(x.video_url).base).filter(Boolean))];
                   return bases.length === 1 && f.skills.filter((x) => x.video_url).length > 1 && (
-                    <button className="btn sm ghost" onClick={(e) => { e.stopPropagation(); setVideo({ url: bases[0], title: `${f.name} – whole video` }); }}>
-                      <Icon name="play" size={16} /> Whole video</button>
+                    <button className="btn sm ghost" onClick={(e) => { e.stopPropagation(); setVideo({ url: bases[0], title: `${f.name} – ${HOWTO.toLowerCase()}` }); }}>
+                      <Icon name="play" size={16} /> {HOWTO}</button>
                   );
                 })()}
                 <span className={`count ${d === allSkillsInFam.length ? 'done' : ''}`}>{d}/{allSkillsInFam.length}</span></>}>
@@ -139,7 +139,8 @@ export default function AthleteView({ athleteId, publicToken, initial }) {
                           {s.required_elements && <div className="skill-meta"><ReTags skill={s} /></div>}
                         </div>
                         <GifThumb url={s.gif_url} title={skillLabel(s)} size={52} />
-                        {s.video_url && <button className="icon-btn accent lg" aria-label="Watch demo" onClick={(e) => { e.stopPropagation(); setVideo({ url: s.video_url, title: skillLabel(s) }); }}><Icon name="play" /></button>}
+                        {isHowTo(s) && s.video_url && <small className="howto-tag">{HOWTO}</small>}
+                        {s.video_url && <button className="icon-btn accent lg" aria-label={isHowTo(s) ? HOWTO : 'Watch demo'} onClick={(e) => { e.stopPropagation(); setVideo({ url: s.video_url, title: skillLabel(s) }); }}><Icon name="play" /></button>}
                       </div>
                       {comboByCheckpoint[s.id]?.map((c) => {
                         const cOn = done.has(`combo:${c.id}`);
@@ -231,7 +232,7 @@ function VideoBoard({ skills, all, combos, onPlay, skillById, fresh = new Set() 
               <div className="vb-head">
                 <div className="grow"><h3>{f.name}</h3><small className="muted">{f.cat} › {f.sub}</small>
                   {buildsOn[familyKey(f.skills[0])] && <small className="builds-on vb-builds">Builds on: {buildsOn[familyKey(f.skills[0])].join(', ')}</small>}</div>
-                {whole && <button className="btn primary sm" onClick={() => onPlay({ url: whole, title: `${f.name} – whole video` })}><Icon name="play" size={16} /> Whole video</button>}
+                {whole && <button className="btn primary sm" onClick={() => onPlay({ url: whole, title: `${f.name} – ${HOWTO.toLowerCase()}` })}><Icon name="play" size={16} /> {HOWTO}</button>}
               </div>
               <ul className="vb-list">
                 {f.skills.map((s) => (
@@ -240,6 +241,7 @@ function VideoBoard({ skills, all, combos, onPlay, skillById, fresh = new Set() 
                       ? <button className="vb-play" onClick={() => onPlay({ url: s.video_url, title: skillLabel(s) })} aria-label={`Watch ${skillLabel(s)}`}><Icon name="play" size={18} /></button>
                       : <span className="vb-play none" title="Video coming soon"><Icon name="play" size={18} /></span>}
                     <span className="grow">{s.name}{s.target && <span className="target">{s.target}</span>}{isVariant(s, f) && <span className="tag variant">{s.subcategory || s.category}</span>}{fresh.has(`skill:${s.id}`) && <span className="tag new-tag">NEW</span>}
+                      {isHowTo(s) && s.video_url && <small className="howto-tag"> {HOWTO}</small>}
                       {prereqText(s, skillById) && <small className="vb-prereq">Before this: {prereqText(s, skillById)}</small>}
                       {s.leads_to && <small className="vb-next">→ Next skill: {familyName(s.leads_to)}</small>}</span>
                     <GifThumb url={s.gif_url} title={skillLabel(s)} size={44} />

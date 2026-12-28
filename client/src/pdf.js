@@ -1,4 +1,5 @@
-import { noteVideos, moveText, prereqText, buildTree, familySkills, familyVideoUrl, isVariant, shareUrl, skillLabel } from './util.js';
+import { create } from 'qrcode';
+import { HOWTO, isHowTo, noteVideos, moveText, prereqText, buildTree, familySkills, familyVideoUrl, isVariant, shareUrl, skillLabel } from './util.js';
 
 // Compact, two-column, paper-saving checklist PDF.
 const NAVY = [11, 30, 58];
@@ -15,7 +16,7 @@ const FS = { item: 8.6, note: 7.3, fam: 9, cat: 8.5 };
 export const exportPdf = (sheet, opts) => exportPdfMany([sheet], opts);
 
 /** One PDF; each athlete (or poster) starts on a new page, laid out in two columns. */
-export async function exportPdfMany(sheets, { showNotes = false, poster = false, filename } = {}) {
+export async function exportPdfMany(sheets, { showNotes = false, poster = false, qr = true, filename } = {}) {
   const { jsPDF } = await import('jspdf');
   const doc = new jsPDF({ unit: 'pt', format: 'letter' });
   const W = doc.internal.pageSize.getWidth();
@@ -64,6 +65,24 @@ export async function exportPdfMany(sheets, { showNotes = false, poster = false,
     doc.textWithLink(label, xRight - w, yy, { url });
     return w;
   };
+  /** QR code (also a tappable link), for reading the PDF on paper. */
+  const QR = 38;
+  const qrCode = (url, x, yy) => {
+    const { modules } = create(url, { errorCorrectionLevel: 'L' });
+    const n = modules.size;
+    const m = QR / n;
+    doc.setFillColor(0, 0, 0);
+    // One rectangle per run of dark squares keeps the file small and the edges clean.
+    for (let r = 0; r < n; r += 1) {
+      for (let c = 0; c < n; c += 1) {
+        if (!modules.get(r, c)) continue;
+        const from = c;
+        while (c + 1 < n && modules.get(r, c + 1)) c += 1;
+        doc.rect(x + from * m, yy + r * m, (c - from + 1) * m, m + 0.02, 'F');
+      }
+    }
+    doc.link(x, yy, QR, QR, { url });
+  };
   const box = (x, yy, on) => {
     doc.setDrawColor(60); doc.setLineWidth(0.7); doc.rect(x, yy - 7, 7.5, 7.5);
     if (on) { doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(...ORANGE); doc.text('X', x + 1.3, yy - 0.6); }
@@ -71,26 +90,31 @@ export async function exportPdfMany(sheets, { showNotes = false, poster = false,
 
   const LH = 10.5; // wrapped-line height
   /** Height a row will take (label may wrap). */
-  const rowLines = (label, linkW, note) => {
+  const rowLines = (label, linkW, note, withQr = false) => {
+    const qrW = withQr ? QR + 8 : 0;
     doc.setFont('helvetica', 'normal'); doc.setFontSize(FS.item);
-    const n = doc.splitTextToSize(label, colW - 14 - (linkW === true ? 30 : linkW || 0)).length;
+    const n = doc.splitTextToSize(label, colW - 14 - qrW - (linkW || 0)).length;
     doc.setFontSize(FS.note);
-    const m = note ? doc.splitTextToSize(note, colW - 14).length : 0;
-    return { n, m, h: (n - 1) * LH + 14 + m * 9 };
+    const m = note ? doc.splitTextToSize(note, colW - 14 - qrW).length : 0;
+    return { n, m, h: Math.max((n - 1) * LH + 14 + m * 9, withQr ? QR + 7 : 0) };
   };
-  const item = (label, { done, url, gif, note, color, style } = {}) => {
-    const links = (url ? 30 : 0) + (gif ? 22 : 0);
-    const { h } = rowLines(label, links, note);
+  const linkWidth = (word) => { doc.setFont('helvetica', 'bold'); doc.setFontSize(7.2); return doc.getTextWidth(word) + 8; };
+  const item = (label, { done, url, gif, note, color, style, word = noBox ? 'watch' : 'video', scan = qr } = {}) => {
+    const withQr = !!url && scan;
+    const qrW = withQr ? QR + 8 : 0;
+    const links = (url ? linkWidth(word) : 0) + (gif ? 22 : 0);
+    const { h } = rowLines(label, links, note, withQr);
     room(h);
     const x = x0();
     const base = y + 8;
     if (!noBox) box(x, base, done);
-    const n = text(label, noBox ? x : x + 13, base, { maxW: colW - 14 - links, color, style });
-    let right = x + colW;
-    if (url) right -= link(noBox ? 'watch' : 'video', url, right, base) + 6;
+    const n = text(label, noBox ? x : x + 13, base, { maxW: colW - 14 - qrW - links, color, style });
+    let right = x + colW - qrW;
+    if (url) right -= link(word, url, right, base) + 6;
     if (gif) link('gif', gif, right, base);
     let end = base + (n - 1) * LH;
-    if (note) end += text(note, x + 13, end + 9, { size: FS.note, color: GREY, maxW: colW - 14 }) * 9;
+    if (note) end += text(note, x + 13, end + 9, { size: FS.note, color: GREY, maxW: colW - 14 - qrW }) * 9;
+    if (withQr) { qrCode(url, x + colW - QR, y + 1); end = Math.max(end, y + QR - 1); }
     doc.setDrawColor(...LINE); doc.setLineWidth(0.4); doc.line(x, end + 3.5, x + colW, end + 3.5);
     y = end + 6;
   };
@@ -113,7 +137,7 @@ export async function exportPdfMany(sheets, { showNotes = false, poster = false,
       catBand(c.name, CAT_COLORS[c.name] || NAVY);
       for (const s of c.subs) for (const f of s.families) {
         // Keep a family together in one column when it fits.
-        const rows = f.skills.map((sk) => rowLines(skillLabel(sk), !!sk.video_url, showNotes ? sk.teaching_notes : '').h
+        const rows = f.skills.map((sk) => rowLines(skillLabel(sk), sk.video_url ? linkWidth(isHowTo(sk) ? HOWTO.toLowerCase() : 'video') : 0, showNotes ? sk.teaching_notes : '', qr && !!sk.video_url).h
           + (comboByCheckpoint[sk.id] || []).length * 14);
         const famH = 15 + rows.reduce((a, b) => a + b, 0);
         if (famH < bottom - top) room(famH); else room(15 + (rows[0] || 0));
@@ -123,14 +147,14 @@ export async function exportPdfMany(sheets, { showNotes = false, poster = false,
         doc.setFont('helvetica', 'bold'); doc.setFontSize(FS.fam);
         const nameW = doc.getTextWidth(f.name);
         text(s.name, x + nameW + 5, y + 9, { size: 6.8, color: GREY });
-        if (famUrl) link('family video', famUrl, x + colW, y + 9);
+        if (famUrl) link(HOWTO.toLowerCase(), famUrl, x + colW, y + 9);
         y += 14;
         for (const sk of f.skills) {
           item(skillLabel(sk) + (isVariant(sk, f) ? ` (${sk.subcategory || sk.category})` : '') + (fresh?.has(`skill:${sk.id}`) && !onlyNew ? '  NEW' : ''), {
-            done: done.has(`skill:${sk.id}`), url: sk.video_url ? shareUrl(sk.video_url) : '', gif: sk.gif_url || '', note: [prereqText(sk, Object.fromEntries(all.map((x) => [x.id, x]))) && `Before this: ${prereqText(sk, Object.fromEntries(all.map((x) => [x.id, x])))}`, showNotes ? sk.teaching_notes : ''].filter(Boolean).join(' · '),
+            done: done.has(`skill:${sk.id}`), url: sk.video_url ? shareUrl(sk.video_url) : '', ...(isHowTo(sk) ? { word: HOWTO.toLowerCase() } : {}), gif: sk.gif_url || '', note: [prereqText(sk, Object.fromEntries(all.map((x) => [x.id, x]))) && `Before this: ${prereqText(sk, Object.fromEntries(all.map((x) => [x.id, x])))}`, showNotes ? sk.teaching_notes : ''].filter(Boolean).join(' · '),
           });
           for (const cb of comboByCheckpoint[sk.id] || []) {
-            item(`Try this combo: ${cb.name}`, { done: done.has(`combo:${cb.id}`), url: cb.video_url ? shareUrl(cb.video_url) : '', color: ORANGE, style: 'bolditalic' });
+            item(`Try this combo: ${cb.name}`, { done: done.has(`combo:${cb.id}`), url: cb.video_url ? shareUrl(cb.video_url) : '', scan: false, color: ORANGE, style: 'bolditalic' });
           }
         }
         y += 5;

@@ -236,6 +236,17 @@ test('video board settings and per-athlete view style', async () => {
   assert.equal(s.getAthlete('A01').view_style, '');
 });
 
+test('a video can be marked as a how-to lesson, and other edits keep the mark', async () => {
+  const s = await fresh();
+  assert.equal(s.getSkill('S209').video_kind, '');
+  s.updateSkill('S209', { video_kind: 'howto', video_url: 'https://vimeo.com/166971662' });
+  assert.equal(s.getSkill('S209').video_kind, 'howto');
+  s.updateSkill('S210', { video_kind: 'nonsense' });
+  assert.equal(s.getSkill('S210').video_kind, '');
+  s.updateSkill('S209', { name: 'EB' });
+  assert.equal(s.getSkill('S209').video_kind, 'howto');
+});
+
 test('GIF links are stored and survive a videos-only import', async () => {
   const s = await fresh();
   s.updateSkill('S199', { gif_url: 'https://example.com/cross.gif' });

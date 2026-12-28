@@ -153,6 +153,9 @@ input:focus, textarea:focus, .select:focus { outline: none; border-color: var(--
 .tag.re { background: transparent; border: 1px solid var(--line); color: var(--ink-2); font-size: 11.5px; font-weight: 600; padding: 1px 8px; }
 .re-pick { display: flex; flex-wrap: wrap; gap: 4px 24px; }
 .new-tag { margin-left: 8px; background: var(--orange); color: #fff; font-weight: 800; font-size: 11px; letter-spacing: .06em; vertical-align: middle; }
+.howto-tag { color: #1d4ed8; font-weight: 700; font-size: 12.5px; }
+.ps-scan { display: none; }
+.ps-qr { display: block; width: 14mm; height: 14mm; background: #fff; }
 .ps-new { color: #c2410c; font-size: .75em; letter-spacing: .05em; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .ps-addon { margin: 6px 0 0; font-weight: 700; color: #c2410c; }
 .history { margin-top: 18px; }
@@ -552,6 +555,13 @@ input:focus, textarea:focus, .select:focus { outline: none; border-color: var(--
   .ps-fam h3 { font-size: 9pt; }
   .ps-cat li { padding: 1.5px 0; gap: 6px; }
   .ps-box { width: 10px; height: 10px; border-width: 1.2px; }
+  /* Paper: a QR code replaces the tap-to-play link */
+  .print-sheet .ps-link:has(+ .ps-scan) { display: none; }
+  .print-sheet .ps-cat li:has(> .ps-scan) { position: relative; min-height: 17.5mm; padding-right: 21mm; align-content: center; break-inside: avoid; }
+  .print-sheet .ps-fam h3:has(> .ps-scan), .print-sheet .ps-note-block:has(> .ps-scan) { min-height: 17.5mm; }
+  .print-sheet .ps-scan { display: flex; flex-direction: column; align-items: center; float: right; width: 20mm; font-weight: 400; line-height: 1.1; text-align: center; }
+  .print-sheet .ps-cat li > .ps-scan { position: absolute; right: 0; top: .8mm; float: none; }
+  .print-sheet .ps-scan small { font-size: 6pt; color: #333; }
   .ps-box.on::after { font-size: 10px; top: -3px; left: 0; }
   .ps-combo, .ps-note { padding-left: 16px; }
   .print-preview { display: block; }

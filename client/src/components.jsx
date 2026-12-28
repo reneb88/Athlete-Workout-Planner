@@ -74,7 +74,7 @@ export function VideoModal({ url, title, onClose }) {
       {(start || end) && <p className="muted small">Plays {formatTime(start || 0)}{end ? `–${formatTime(end)}` : ' onwards'}</p>}
       {chapter && !start && (
         <p className="banner warn small">This is a Vimeo <b>chapter</b> link — the player inside the app can’t jump to chapters, so it starts at 0:00.
-          Give this step a start time instead (Library → Family video, or a link ending in #t=1m30s).</p>
+          Give this step a start time instead (Library → One video, timed steps, or a link ending in #t=1m30s).</p>
       )}
       {src ? (
         isDirectVideo(src)
