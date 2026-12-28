@@ -152,9 +152,19 @@ export function Seg({ options, value, onChange }) {
   );
 }
 
-export function Disclosure({ open, onToggle, header, children, level = 0, className = '' }) {
+/** Scroll to a family (or one of its skills) after following a "Next" link, and highlight it briefly. */
+export function showLinked({ fam, id }) {
+  const box = [...document.querySelectorAll('[data-fam]')].find((x) => x.dataset.fam === fam);
+  const el = (id && box?.querySelector(`[data-skill="${CSS.escape(id)}"]`)) || box;
+  if (!el) return;
+  el.scrollIntoView({ behavior: 'smooth', block: id && el !== box ? 'center' : 'start' });
+  el.classList.add('flash');
+  setTimeout(() => el.classList.remove('flash'), 2000);
+}
+
+export function Disclosure({ open, onToggle, header, children, level = 0, className = '', fam }) {
   return (
-    <div className={`disc lvl${level} ${open ? 'open' : ''} ${className}`}>
+    <div data-fam={fam?.toLowerCase()} className={`disc lvl${level} ${open ? 'open' : ''} ${className}`}>
       <div className="disc-head" onClick={onToggle} role="button" tabIndex={0}
         onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onToggle())}>
         <span className="chev"><Icon name="chevron" /></span>
@@ -317,17 +327,23 @@ export function GifThumb({ url, title = '', size = 48 }) {
   );
 }
 
-/** Difficulty filter dropdown. */
+/** Filter dropdown: by difficulty, or by IJRU competition level. */
 export function DiffSelect({ value, onChange }) {
-  const opts = [['any', 'Any difficulty'], ['1', '★ 1'], ['2', '★★ 2'], ['3', '★★★ 3'], ['4', '★★★★ 4'], ['5', '★★★★★ 5'], ['none', 'Not rated']];
+  const { skills } = useApp();
+  const levels = [...new Set(skills.map((s) => s.ijru_level).filter(Boolean))].sort((a, b) => a - b);
+  const opts = [['1', '★ 1'], ['2', '★★ 2'], ['3', '★★★ 3'], ['4', '★★★★ 4'], ['5', '★★★★★ 5'], ['none', 'Not rated']];
   return (
-    <select className="select" value={value} onChange={(e) => onChange(e.target.value)} aria-label="Difficulty">
-      {opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+    <select className="select" value={value} onChange={(e) => onChange(e.target.value)} aria-label="Difficulty or IJRU level">
+      <option value="any">Any level</option>
+      <optgroup label="Difficulty">{opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</optgroup>
+      <optgroup label="IJRU level">{levels.map((l) => <option key={l} value={`ijru:${l}`}>IJRU {l}</option>)}<option value="ijru:none">No IJRU level</option></optgroup>
     </select>
   );
 }
 export function DiffStars({ skill }) {
   const n = parseInt(skill?.level, 10);
-  if (!(n >= 1 && n <= 5)) return null;
-  return <span className="diff-stars" title={`Difficulty ${n} of 5`}>{'★'.repeat(n)}</span>;
+  return <>
+    {n >= 1 && n <= 5 && <span className="diff-stars" title={`Difficulty ${n} of 5`}>{'★'.repeat(n)}</span>}
+    {skill?.ijru_level && <span className="tag ijru-tag" title={`IJRU level ${skill.ijru_level}${skill.ijru_source ? ` (from ${skill.ijru_source})` : ''}`}>IJRU {skill.ijru_level}</span>}
+  </>;
 }

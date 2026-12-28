@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Disclosure, Empty, GifThumb, Icon, InstructionalVideo, SearchBox, useApp, useOpenSet } from '../components.jsx';
+import { useEffect, useMemo, useState } from 'react';
+import { Disclosure, Empty, GifThumb, Icon, InstructionalVideo, showLinked, SearchBox, useApp, useOpenSet } from '../components.jsx';
 import { HOWTO, buildTree, famId, familySkills, familyVideoUrl, isHowTo, matchesSearch, skillLabel } from '../util.js';
 
 /** Where a skill stands for this athlete: on their list, the next step after it, or something for later. */
@@ -19,7 +19,7 @@ const ASK = 'Just watch this one for now. Ask your coach before you try it.';
 const TAG = { mine: 'On your list', next: 'Next step', later: 'Ask your coach first' };
 
 /** Every skill in the library, to look at only: nothing here can be ticked off or added. */
-export default function ExploreSkills({ assignedIds, onPlay }) {
+export default function ExploreSkills({ assignedIds, onPlay, jump }) {
   const { skills } = useApp();
   const [q, setQ] = useState('');
   const tree = useOpenSet();
@@ -27,6 +27,14 @@ export default function ExploreSkills({ assignedIds, onPlay }) {
   const all = useMemo(() => skills.filter((s) => s.family.trim() || s.name.trim().toLowerCase() !== 'new challenge'), [skills]);
   const status = useMemo(() => skillStatus(all, assignedIds), [all, assignedIds]);
   const cats = buildTree(all.filter((s) => matchesSearch(s, q)), all).filter((c) => c.subs.length);
+  // Opened from a "Next" button: go straight to that family.
+  useEffect(() => {
+    if (!jump) return;
+    setQ('');
+    for (const c of cats) for (const s of c.subs) for (const f of s.families) if (f.name.toLowerCase() === jump.fam) tree.setMany([f.key], true);
+    setTimeout(() => showLinked(jump), 80);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jump]);
   return (
     <div className="no-print explore">
       <div className="card explore-intro">
@@ -43,14 +51,14 @@ export default function ExploreSkills({ assignedIds, onPlay }) {
             const steps = familySkills(all, f.name);
             const askFirst = steps[0] && status[steps[0].id] !== 'mine' && n === 0;
             return (
-              <Disclosure key={f.key} level={2} open={!!q || tree.isOpen(f.key)} onToggle={() => tree.toggle(f.key)} className={`fam-card cat-${c.name.toLowerCase()}`}
+              <Disclosure key={f.key} fam={f.name} level={2} open={!!q || tree.isOpen(f.key)} onToggle={() => tree.toggle(f.key)} className={`fam-card cat-${c.name.toLowerCase()}`}
                 header={<><div className="fam-title"><h3>{f.name}</h3><small>{s.name}</small></div>
                   <InstructionalVideo steps={steps} name={f.name} onPlay={(v) => onPlay({ ...v, note: askFirst ? ASK : '' })} />{n > 0 && <span className="st st-mine">{n} on your list</span>}<span className="count">{f.skills.length}</span></>}>
                 <ul className="vb-list">
                   {f.skills.map((x) => {
                     const st = status[x.id];
                     return (
-                      <li key={x.id}>
+                      <li key={x.id} data-skill={x.id}>
                         {x.video_url && x.video_url !== familyVideoUrl(steps)
                           ? <button className="vb-play" aria-label={`Watch ${skillLabel(x)}`}
                             onClick={() => onPlay({ url: x.video_url, title: skillLabel(x), note: st === 'mine' ? '' : ASK })}><Icon name="play" size={18} /></button>

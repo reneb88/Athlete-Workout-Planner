@@ -1,6 +1,6 @@
 import { create } from 'qrcode';
 import { useApp } from './components.jsx';
-import { HOWTO, isHowTo, noteVideos, moveText, athleteView, fmtDay, newSincePrint, prereqText, buildTree, buildsOnMap, familyKey, familyName, familySkills, familyVideoUrl, isVariant, shareUrl, skillLabel } from './util.js';
+import { HOWTO, isHowTo, nextLabel, noteVideos, moveText, athleteView, fmtDay, newSincePrint, prereqText, buildTree, buildsOnMap, familyKey, familyName, familySkills, familyVideoUrl, isVariant, shareUrl, skillLabel } from './util.js';
 
 /** Turn a saved workout into everything a checklist needs. */
 export function sheetData(athlete, w, ctx) {
@@ -74,7 +74,7 @@ export function PrintSheet({ data, skillById, showNotes = false, poster = false,
                     {sk.video_url && sk.video_url !== familyVideoUrl(familySkills(Object.values(skillById), f.name)) && <SheetVideo url={shareUrl(sk.video_url)} label={isHowTo(sk) ? HOWTO.toLowerCase() : 'video'} qr={qr} />}
                     {showNotes && sk.teaching_notes && <em className="ps-note">{sk.teaching_notes}</em>}
                     {prereqText(sk, skillById) && <em className="ps-note">Before this: {prereqText(sk, skillById)}</em>}
-                    {sk.leads_to && <em className="ps-note">→ Next skill: {familyName(sk.leads_to)}</em>}
+                    {sk.leads_to && <em className="ps-note">→ Next: {nextLabel(sk, skillById)}</em>}
                     {comboByCheckpoint[sk.id]?.map((cb) => <em key={cb.id} className="ps-combo">⚡ Can you do this? Try this {cb.kind}: {cb.name}{cb.video_url && <SheetVideo url={shareUrl(cb.video_url)} qr={false} />}</em>)}
                   </li>
                 ))}

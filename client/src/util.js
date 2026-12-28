@@ -191,6 +191,11 @@ export const isDirectVideo = (url) => /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(url |
 /** "Leads to" stores a family name. (Older data stored "Category|Subcategory|Family"; the last part is the name.) */
 export const familyName = (ref) => (ref ? String(ref).split('|').pop().trim() : '');
 export const familyKey = (s) => famId(s);
+/** What a skill's "Next trick" is called: that trick, or the whole family it leads to. */
+export function nextLabel(s, skillById = {}) {
+  const n = skillById[s?.next_skill];
+  return n ? skillLabel(n) : familyName(s?.leads_to);
+}
 const refId = (ref) => familyName(ref).toLowerCase();
 /** "Category › Subcategory" where a family lives. */
 export const familyWhere = (ref, skills = []) => {
@@ -348,6 +353,6 @@ export function groupByType(notes, skillById, homes) {
 /** Difficulty 1–5 (stored in the skill's "level"); null when not rated. */
 export const difficulty = (s) => { const n = parseInt(s?.level, 10); return n >= 1 && n <= 5 ? n : null; };
 export const stars = (n) => (n ? '★'.repeat(n) : '');
-/** Shared difficulty filter: 'any' | 'none' | '1'…'5' */
-export const diffMatch = (s, f) => (f === 'any' || !f ? true : f === 'none' ? difficulty(s) === null : difficulty(s) === Number(f));
+/** Shared filter, by difficulty ('any' | 'none' | '1'…'5') or by competition level ('ijru:2', 'ijru:none') */
+export const diffMatch = (s, f) => (String(f).startsWith('ijru:') ? (s.ijru_level || 'none') === f.slice(5) : f === 'any' || !f ? true : f === 'none' ? difficulty(s) === null : difficulty(s) === Number(f));
 export const DIFF_OPTIONS = [['any', 'Any difficulty'], ['1', '★ 1'], ['2', '★★ 2'], ['3', '★★★ 3'], ['4', '★★★★ 4'], ['5', '★★★★★ 5'], ['none', 'Not rated']];

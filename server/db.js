@@ -30,6 +30,9 @@ CREATE TABLE IF NOT EXISTS skills (
   film_note TEXT NOT NULL DEFAULT '',
   gif_url TEXT NOT NULL DEFAULT '',
   video_kind TEXT NOT NULL DEFAULT '',
+  ijru_level TEXT NOT NULL DEFAULT '',
+  ijru_source TEXT NOT NULL DEFAULT '',
+  next_skill TEXT NOT NULL DEFAULT '',
   sort_order INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -125,7 +128,7 @@ CREATE TABLE IF NOT EXISTS templates (
 
 const SKILL_FIELDS = ['category', 'subcategory', 'family', 'name', 'level', 'sequence', 'target',
   'prerequisites', 'related', 'video_url', 'teaching_notes', 'common_mistakes', 'source_page',
-  'review_notes', 'leads_to', 'required_elements', 'film_status', 'film_assignee', 'film_note', 'gif_url', 'video_kind', 'sort_order'];
+  'review_notes', 'leads_to', 'required_elements', 'film_status', 'film_assignee', 'film_note', 'gif_url', 'video_kind', 'ijru_level', 'ijru_source', 'next_skill', 'sort_order'];
 
 const str = (v) => (v === null || v === undefined ? '' : String(v).trim());
 
@@ -188,7 +191,7 @@ export function openDb(file) {
   }
   // Migrations: add columns that newer versions use.
   for (const [table, col] of [['skills', 'required_elements'], ['skills', 'film_status'], ['skills', 'film_assignee'], ['skills', 'film_note'],
-    ['combos', 'film_status'], ['combos', 'film_assignee'], ['combos', 'film_note'], ['athletes', 'view_style'], ['skills', 'gif_url'], ['skills', 'video_kind'], ['athletes', 'last_printed_at'], ['athlete_notes', 'combo_id'], ['athletes', 'share_token'], ['athlete_notes', 'skill_id']]) {
+    ['combos', 'film_status'], ['combos', 'film_assignee'], ['combos', 'film_note'], ['athletes', 'view_style'], ['skills', 'gif_url'], ['skills', 'video_kind'], ['skills', 'ijru_level'], ['skills', 'ijru_source'], ['skills', 'next_skill'], ['athletes', 'last_printed_at'], ['athlete_notes', 'combo_id'], ['athletes', 'share_token'], ['athlete_notes', 'skill_id']]) {
     if (!db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === col)) {
       db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`);
     }
@@ -249,6 +252,13 @@ export function normalizeSkill(input) {
     'teaching_notes', 'common_mistakes', 'source_page', 'review_notes', 'leads_to', 'gif_url']) if (f in s) s[f] = str(s[f]);
   // 'howto' = a full lesson that breaks the skill down; blank = a short clip of the skill
   if ('video_kind' in s) s.video_kind = /^how/i.test(str(s.video_kind)) ? 'howto' : '';
+  // Competition level, 0–8 with 0.5 allowed ("Level 0.5" becomes "0.5"); blank when the skill has none
+  if ('ijru_level' in s) {
+    const t = str(s.ijru_level).match(/\d+(\.\d+)?/);
+    s.ijru_level = t ? String(Number(t[0])) : '';
+  }
+  if ('next_skill' in s) s.next_skill = str(s.next_skill);
+  if ('ijru_source' in s) s.ijru_source = str(s.ijru_source);
   if ('sequence' in s) s.sequence = Number(s.sequence) || 0;
   if ('sort_order' in s) s.sort_order = Number(s.sort_order) || 0;
   if ('required_elements' in s) s.required_elements = normalizeRequired(s.required_elements);
@@ -308,6 +318,7 @@ class Store {
     if (!s.category) throw httpError(400, 'Master category is required');
     const id = str(input.id) || nextId(this.db, 'skills', 'S', 3);
     if (this.getSkill(id)) throw httpError(409, `Skill ${id} already exists`);
+    this.linkNext(s);
     if (s.leads_to) s.leads_to = this.resolveFamily(s.leads_to, s);
     if (!('sort_order' in s)) {
       s.sort_order = (this.db.prepare('SELECT MAX(sort_order) AS m FROM skills').get().m ?? 0) + 1;
@@ -324,6 +335,7 @@ class Store {
     const cur = this.getSkill(id);
     if (!cur) throw httpError(404, 'Skill not found');
     const s = normalizeSkill(input);
+    this.linkNext(s, cur);
     if (s.leads_to) s.leads_to = this.resolveFamily(s.leads_to, { ...cur, ...s });
     // Moved to another family: it joins the end of that family's progression.
     if ('family' in s && famKey(s.family) !== famKey(cur.family) && !('sequence' in s)) s.sequence = this.nextStep(s.family, id);
@@ -337,8 +349,23 @@ class Store {
     return this.getSkill(id);
   }
 
+  /** "Next trick" can be one skill: the family it leads to is then that skill's family. */
+  linkNext(s, cur = {}) {
+    if (!('next_skill' in s)) {
+      // The family was changed on its own (e.g. in the spreadsheet): drop a trick from another family.
+      const n = 'leads_to' in s && cur.next_skill ? this.getSkill(cur.next_skill) : null;
+      if ('leads_to' in s && cur.next_skill && (!n || famKey(n.family) !== famKey(lastPart(s.leads_to)))) s.next_skill = '';
+      return;
+    }
+    if (!s.next_skill) return;
+    const next = this.getSkill(s.next_skill);
+    if (!next || famKey(next.family) === famKey(s.family ?? cur.family)) { s.next_skill = ''; return; }
+    s.leads_to = next.family;
+  }
+
   deleteSkill(id) {
     return tx(this.db, () => {
+      this.db.prepare("UPDATE skills SET next_skill = '' WHERE next_skill = ?").run(id);
       this.db.prepare("DELETE FROM progress WHERE item_type = 'skill' AND item_id = ?").run(id);
       return this.db.prepare('DELETE FROM skills WHERE id = ?').run(id).changes > 0;
     });

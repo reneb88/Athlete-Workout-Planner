@@ -371,6 +371,17 @@ input:focus, textarea:focus, .select:focus { outline: none; border-color: var(--
 .chip { display: inline-flex; align-items: center; gap: 6px; background: var(--line-2); border-radius: 99px; padding: 4px 4px 4px 12px; font-size: 14px; }
 .chip button { border: none; background: #fff; border-radius: 50%; width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 .picker-filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.next-picker .search { width: 100%; }
+.next-results { list-style: none; margin: 6px 0 0; padding: 4px; border: 1px solid var(--line-2); border-radius: 12px; max-height: 260px; overflow: auto; }
+.next-results button { display: block; width: 100%; text-align: left; padding: 9px 10px; border: 0; background: none; border-radius: 8px; font: inherit; cursor: pointer; }
+.next-results button:hover, .next-results button:focus-visible { background: #e8f0ff; }
+.next-results .none { padding: 9px 10px; }
+.next-btn { display: inline-block; margin-top: 6px; padding: 5px 12px; border: 1px solid #bfdbfe; border-radius: 999px; background: #e8f0ff; color: #1d4ed8; font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; }
+button.tag.next { border: 0; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+[data-fam], [data-skill] { scroll-margin-top: 150px; }
+.flash { animation: flash 2s ease-out; }
+@keyframes flash { 0%, 40% { box-shadow: 0 0 0 4px #60a5fa; } 100% { box-shadow: 0 0 0 4px transparent; } }
+.ijru-tag { margin-left: 8px; background: #ede9fe; color: #5b21b6; }
 .diff-stars { margin-left: 8px; color: #f59e0b; font-size: 14px; letter-spacing: 1px; vertical-align: middle; }
 .picker-search { display: flex; gap: 8px; align-items: center; }
 .picker-search input { flex: 1; }

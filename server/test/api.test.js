@@ -247,6 +247,33 @@ test('a video can be marked as a how-to lesson, and other edits keep the mark', 
   assert.equal(s.getSkill('S209').video_kind, 'howto');
 });
 
+test('IJRU levels are stored apart from difficulty and tidied up', async () => {
+  const s = await fresh();
+  s.updateSkill('S209', { level: '1', ijru_level: 'Level 0.5', ijru_source: 'Encycropedia' });
+  let k = s.getSkill('S209');
+  assert.deepEqual([k.level, k.ijru_level, k.ijru_source], ['1', '0.5', 'Encycropedia']);
+  s.updateSkill('S209', { ijru_level: 0 });
+  assert.equal(s.getSkill('S209').ijru_level, '0');
+  s.updateSkill('S209', { ijru_level: '' });
+  k = s.getSkill('S209');
+  assert.deepEqual([k.level, k.ijru_level], ['1', '']);
+});
+
+test('the next trick can be one skill, or a whole family', async () => {
+  const s = await fresh();
+  s.updateSkill('S075', { next_skill: 'S079' });
+  let k = s.getSkill('S075');
+  assert.deepEqual([k.next_skill, k.leads_to], ['S079', s.getSkill('S079').family]);
+  s.updateSkill('S075', { leads_to: 'Toad' }); // changed to another family on its own
+  k = s.getSkill('S075');
+  assert.deepEqual([k.next_skill, k.leads_to], ['', 'Toad']);
+  s.updateSkill('S075', { next_skill: 'S079' });
+  s.deleteSkill('S079');
+  assert.equal(s.getSkill('S075').next_skill, '');
+  s.updateSkill('S075', { next_skill: '', leads_to: '' });
+  assert.equal(s.getSkill('S075').leads_to, '');
+});
+
 test('GIF links are stored and survive a videos-only import', async () => {
   const s = await fresh();
   s.updateSkill('S199', { gif_url: 'https://example.com/cross.gif' });
