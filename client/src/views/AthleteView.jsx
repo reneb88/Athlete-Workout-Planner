@@ -7,6 +7,7 @@ import { exportPdf } from '../pdf.js';
 import { PrintSheet } from '../printing.jsx';
 import SkillPicker from '../SkillPicker.jsx';
 import { PickOrNew } from './Library.jsx';
+import ExploreSkills from './ExploreSkills.jsx';
 
 export default function AthleteView({ athleteId, publicToken, initial }) {
   // Opened through an athlete's private link: their own view, nothing to edit except ticking things off.
@@ -17,6 +18,7 @@ export default function AthleteView({ athleteId, publicToken, initial }) {
   const athlete = athleteById[athleteId];
   const [w, setW] = useState(initial || null);
   const [filter, setFilter] = useState('all');
+  const [tab, setTab] = useState('mine'); // private link only: 'mine' (their list) | 'all' (every skill, to look at)
   const [video, setVideo] = useState(null);
   const tree = useOpenSet();
 
@@ -66,14 +68,18 @@ export default function AthleteView({ athleteId, publicToken, initial }) {
   const markPrinted = () => (readOnly ? null : api.markPrinted([athlete.id]).then(load).catch(() => {}));
   const setView = (v) => app.run(() => api.updateAthlete(athlete.id, { view_style: v }), v ? `${athlete.name}: ${v === 'videos' ? 'video board' : 'checklist'}` : `${athlete.name}: automatic by age`);
 
+  const exploring = readOnly && tab === 'all';
+  const first = athlete.name.trim().split(/\s+/)[0];
+
   return (
     <div className="page athlete-view">
       <div className="athlete-hero no-print">
         {!readOnly && <button className="btn ghost sm back" onClick={() => go('athletes')}><Icon name="chevron" size={18} /> Athletes</button>}
         <div className="hero-row">
           <div>
-            <p className="eyebrow">{board ? 'Ropeworks video board' : 'Ropeworks training plan'}</p>
-            <h1>{athlete.name}</h1>
+            <p className="eyebrow">{readOnly ? 'Made just for you by your coach' : board ? 'Ropeworks video board' : 'Ropeworks training plan'}</p>
+            <h1>{readOnly ? `${first}’s list` : athlete.name}</h1>
+            {readOnly && total > 0 && <p className="hero-note">{!board && pct === 100 ? 'You finished your whole list. Show your coach!' : !board && complete > 0 ? `${complete} done so far. Keep going!` : `${total} challenges your coach picked for you.`}</p>}
             <p className="muted">{[athlete.age && `Age ${athlete.age}`, athlete.group_notes].filter(Boolean).join(' · ')}</p>
           </div>
           {!board && <div className="ring" style={{ '--p': pct }} aria-label={`${pct}% complete`}><span>{pct}%</span><small>{complete}/{total}</small></div>}
@@ -85,9 +91,10 @@ export default function AthleteView({ athleteId, publicToken, initial }) {
               ? <button className="btn ghost sm" onClick={() => setView('')}>Use automatic (age {app.settings?.videoBoardAge ?? 13}+ = video board)</button>
               : <small className="muted auto-note">Automatic by age</small>}
           </>}
-          {!board && <Seg value={filter} onChange={setFilter} options={[{ value: 'all', label: 'All' }, { value: 'todo', label: 'To do' }, { value: 'done', label: 'Done' }]} />}
+          {readOnly && <Seg value={tab} onChange={setTab} options={[{ value: 'mine', label: 'My list' }, { value: 'all', label: 'All skills' }]} />}
+          {!board && !exploring && <Seg value={filter} onChange={setFilter} options={[{ value: 'all', label: 'All' }, { value: 'todo', label: 'To do' }, { value: 'done', label: 'Done' }]} />}
           <div className="btn-group">
-            {!board && <>
+            {!board && !exploring && <>
               <button className="btn ghost sm" onClick={() => tree.setMany(families.map((f) => f.key), true)}>Expand all</button>
               <button className="btn ghost sm" onClick={() => tree.setOpen(new Set())}>Collapse all</button>
             </>}
@@ -100,9 +107,10 @@ export default function AthleteView({ athleteId, publicToken, initial }) {
         </div>
       </div>
 
-      {total === 0 && <Empty title="Nothing assigned yet">Use the Workout Designer to assign challenges to {athlete.name}.</Empty>}
+      {total === 0 && !exploring && (readOnly ? <Empty title="Your list is on its way">Your coach is still picking your skills.</Empty>
+        : <Empty title="Nothing assigned yet">Use the Workout Designer to assign challenges to {athlete.name}.</Empty>)}
 
-      {board ? (
+      {exploring ? <ExploreSkills assignedIds={w.skill_ids} onPlay={setVideo} /> : board ? (
         <VideoBoard skills={assignedSkills} all={app.skills} combos={assignedCombos} onPlay={setVideo} skillById={skillById} fresh={fresh} />
       ) : <div className="no-print">
         {families.length === 0 && assignedSkills.length > 0 && <Empty title={filter === 'done' ? 'Nothing checked off yet' : 'Everything is done — nice work!'} />}
@@ -203,10 +211,10 @@ export default function AthleteView({ athleteId, publicToken, initial }) {
         )}
       </div>}
 
-      <CoachNotes athlete={athlete} notes={w.notes || []} onChange={(notes) => setW((x) => ({ ...x, notes }))} onPlay={setVideo} readOnly={readOnly} />
+      {!exploring && <CoachNotes athlete={athlete} notes={w.notes || []} onChange={(notes) => setW((x) => ({ ...x, notes }))} onPlay={setVideo} readOnly={readOnly} />}
       {!readOnly && <History w={w} lastPrinted={w.last_printed_at} />}
       <PrintSheet data={{ athlete, skills: assignedSkills, combos: assignedCombos, done, comboByCheckpoint, fresh, notes: w.notes }} skillById={skillById} videoBoard={board} />
-      {video && <VideoModal url={video.url} title={video.title} onClose={() => setVideo(null)} />}
+      {video && <VideoModal url={video.url} title={video.title} note={video.note} onClose={() => setVideo(null)} />}
     </div>
   );
 }

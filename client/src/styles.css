@@ -153,6 +153,17 @@ input:focus, textarea:focus, .select:focus { outline: none; border-color: var(--
 .tag.re { background: transparent; border: 1px solid var(--line); color: var(--ink-2); font-size: 11.5px; font-weight: 600; padding: 1px 8px; }
 .re-pick { display: flex; flex-wrap: wrap; gap: 4px 24px; }
 .new-tag { margin-left: 8px; background: var(--orange); color: #fff; font-weight: 800; font-size: 11px; letter-spacing: .06em; vertical-align: middle; }
+.hero-note { margin: 4px 0; font-weight: 600; font-size: 1.05em; }
+.explore-intro { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+.explore-intro .grow { flex: 1 1 320px; }
+.explore-intro p { margin: 4px 0 0; }
+.explore-cat { margin-bottom: 20px; }
+.explore-cat > h2 { color: var(--cat); text-transform: uppercase; letter-spacing: .05em; margin: 0 0 8px; }
+.explore .vb-list li { flex-wrap: wrap; }
+.st { font-size: 12.5px; font-weight: 700; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+.st-mine { background: #dcfce7; color: #166534; }
+.st-next { background: #dbeafe; color: #1d4ed8; }
+.st-later { background: #f1f5f9; color: #475569; }
 .howto-tag { color: #1d4ed8; font-weight: 700; font-size: 12.5px; }
 .ps-scan { display: none; }
 .ps-qr { display: block; width: 14mm; height: 14mm; background: #fff; }

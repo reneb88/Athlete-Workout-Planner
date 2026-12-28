@@ -71,7 +71,7 @@ export function PrintSheet({ data, skillById, showNotes = false, poster = false,
                   <li key={sk.id}>
                     <span className={`ps-box ${done.has(`skill:${sk.id}`) ? 'on' : ''}`} />
                     <span>{skillLabel(sk)}{isVariant(sk, f) && <small className="ps-variant"> ({sk.subcategory || sk.category})</small>}{data.fresh?.has(`skill:${sk.id}`) && !data.onlyNew && <b className="ps-new"> NEW</b>}</span>
-                    {sk.video_url && <SheetVideo url={shareUrl(sk.video_url, { silent: !isHowTo(sk) })} label={isHowTo(sk) ? HOWTO.toLowerCase() : 'video'} qr={qr} />}
+                    {sk.video_url && <SheetVideo url={shareUrl(sk.video_url)} label={isHowTo(sk) ? HOWTO.toLowerCase() : 'video'} qr={qr} />}
                     {showNotes && sk.teaching_notes && <em className="ps-note">{sk.teaching_notes}</em>}
                     {prereqText(sk, skillById) && <em className="ps-note">Before this: {prereqText(sk, skillById)}</em>}
                     {sk.leads_to && <em className="ps-note">→ Next skill: {familyName(sk.leads_to)}</em>}

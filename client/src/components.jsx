@@ -66,11 +66,12 @@ export function Modal({ title, onClose, children, footer, wide }) {
   );
 }
 
-export function VideoModal({ url, title, onClose }) {
+export function VideoModal({ url, title, note, onClose }) {
   const src = embedUrl(url);
   const { start, end, chapter } = splitVideo(url);
   return (
     <Modal title={title} onClose={onClose} wide>
+      {note && <p className="banner warn">{note}</p>}
       {(start || end) && <p className="muted small">Plays {formatTime(start || 0)}{end ? `–${formatTime(end)}` : ' onwards'}</p>}
       {chapter && !start && (
         <p className="banner warn small">This is a Vimeo <b>chapter</b> link — the player inside the app can’t jump to chapters, so it starts at 0:00.
@@ -78,13 +79,14 @@ export function VideoModal({ url, title, onClose }) {
       )}
       {src ? (
         isDirectVideo(src)
-          ? <video className="video-frame" src={src} controls autoPlay playsInline />
+          ? <video className="video-frame" src={src} controls autoPlay muted playsInline />
           : isVimeo(url)
             ? <VimeoClip src={src} start={start} end={end} title={title} />
             : <iframe className="video-frame" src={src} title={title} allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowFullScreen />
       ) : (
         <p className="muted">This link can’t be played inside the app.</p>
       )}
+      {src && <p className="muted small">Videos start with the sound off. Tap the speaker on the video to hear it.</p>}
       <p><a className="btn ghost" href={shareUrl(url)} target="_blank" rel="noreferrer"><Icon name="link" /> Open video in new tab</a></p>
     </Modal>
   );

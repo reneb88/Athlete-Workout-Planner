@@ -151,7 +151,7 @@ export async function exportPdfMany(sheets, { showNotes = false, poster = false,
         y += 14;
         for (const sk of f.skills) {
           item(skillLabel(sk) + (isVariant(sk, f) ? ` (${sk.subcategory || sk.category})` : '') + (fresh?.has(`skill:${sk.id}`) && !onlyNew ? '  NEW' : ''), {
-            done: done.has(`skill:${sk.id}`), url: sk.video_url ? shareUrl(sk.video_url, { silent: !isHowTo(sk) }) : '', ...(isHowTo(sk) ? { word: HOWTO.toLowerCase() } : {}), gif: sk.gif_url || '', note: [prereqText(sk, Object.fromEntries(all.map((x) => [x.id, x]))) && `Before this: ${prereqText(sk, Object.fromEntries(all.map((x) => [x.id, x])))}`, showNotes ? sk.teaching_notes : ''].filter(Boolean).join(' · '),
+            done: done.has(`skill:${sk.id}`), url: sk.video_url ? shareUrl(sk.video_url) : '', ...(isHowTo(sk) ? { word: HOWTO.toLowerCase() } : {}), gif: sk.gif_url || '', note: [prereqText(sk, Object.fromEntries(all.map((x) => [x.id, x]))) && `Before this: ${prereqText(sk, Object.fromEntries(all.map((x) => [x.id, x])))}`, showNotes ? sk.teaching_notes : ''].filter(Boolean).join(' · '),
           });
           for (const cb of comboByCheckpoint[sk.id] || []) {
             item(`Try this combo: ${cb.name}`, { done: done.has(`combo:${cb.id}`), url: cb.video_url ? shareUrl(cb.video_url) : '', scan: false, color: ORANGE, style: 'bolditalic' });
