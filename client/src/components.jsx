@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { embedUrl, familyName, familyOptions, formatTime, isDirectVideo, isVimeo, shareUrl, splitVideo } from './util.js';
+import { HOWTO, familyVideoUrl, embedUrl, familyName, familyOptions, formatTime, isDirectVideo, isVimeo, shareUrl, splitVideo } from './util.js';
 
 export const AppCtx = createContext(null);
 export const useApp = () => useContext(AppCtx);
@@ -75,7 +75,7 @@ export function VideoModal({ url, title, note, onClose }) {
       {(start || end) && <p className="muted small">Plays {formatTime(start || 0)}{end ? `–${formatTime(end)}` : ' onwards'}</p>}
       {chapter && !start && (
         <p className="banner warn small">This is a Vimeo <b>chapter</b> link — the player inside the app can’t jump to chapters, so it starts at 0:00.
-          Give this step a start time instead (Library → One video, timed steps, or a link ending in #t=1m30s).</p>
+          Give this step a start time instead (Library → Set video times, or a link ending in #t=1m30s).</p>
       )}
       {src ? (
         isDirectVideo(src)
@@ -90,6 +90,14 @@ export function VideoModal({ url, title, note, onClose }) {
       <p><a className="btn ghost" href={shareUrl(url)} target="_blank" rel="noreferrer"><Icon name="link" /> Open video in new tab</a></p>
     </Modal>
   );
+}
+
+/** Plays a family's instructional video. Left out completely when the family has none. */
+export function InstructionalVideo({ steps, name, onPlay, className = 'btn primary sm' }) {
+  const url = familyVideoUrl(steps);
+  if (!url) return null;
+  return <button className={className} onClick={(e) => { e.stopPropagation(); onPlay({ url, title: `${name} – ${HOWTO.toLowerCase()}` }); }}>
+    <Icon name="play" size={16} /> {HOWTO}</button>;
 }
 
 /** Vimeo player that starts at `start` and pauses at `end` (Vimeo links can't stop on their own). */

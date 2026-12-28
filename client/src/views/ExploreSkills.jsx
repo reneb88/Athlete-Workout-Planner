@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Disclosure, Empty, GifThumb, Icon, SearchBox, useApp, useOpenSet } from '../components.jsx';
-import { HOWTO, buildTree, famId, isHowTo, matchesSearch, skillLabel } from '../util.js';
+import { Disclosure, Empty, GifThumb, Icon, InstructionalVideo, SearchBox, useApp, useOpenSet } from '../components.jsx';
+import { HOWTO, buildTree, famId, familySkills, familyVideoUrl, isHowTo, matchesSearch, skillLabel } from '../util.js';
 
 /** Where a skill stands for this athlete: on their list, the next step after it, or something for later. */
 export function skillStatus(all, assignedIds) {
@@ -15,6 +15,7 @@ export function skillStatus(all, assignedIds) {
   }
   return out;
 }
+const ASK = 'Just watch this one for now. Ask your coach before you try it.';
 const TAG = { mine: 'On your list', next: 'Next step', later: 'Ask your coach first' };
 
 /** Every skill in the library, to look at only: nothing here can be ticked off or added. */
@@ -39,20 +40,23 @@ export default function ExploreSkills({ assignedIds, onPlay }) {
           <h2>{c.name}</h2>
           {c.subs.flatMap((s) => s.families.map((f) => {
             const n = f.skills.filter((x) => status[x.id] === 'mine').length;
+            const steps = familySkills(all, f.name);
+            const askFirst = steps[0] && status[steps[0].id] !== 'mine' && n === 0;
             return (
               <Disclosure key={f.key} level={2} open={!!q || tree.isOpen(f.key)} onToggle={() => tree.toggle(f.key)} className={`fam-card cat-${c.name.toLowerCase()}`}
-                header={<><div className="fam-title"><h3>{f.name}</h3><small>{s.name}</small></div>{n > 0 && <span className="st st-mine">{n} on your list</span>}<span className="count">{f.skills.length}</span></>}>
+                header={<><div className="fam-title"><h3>{f.name}</h3><small>{s.name}</small></div>
+                  <InstructionalVideo steps={steps} name={f.name} onPlay={(v) => onPlay({ ...v, note: askFirst ? ASK : '' })} />{n > 0 && <span className="st st-mine">{n} on your list</span>}<span className="count">{f.skills.length}</span></>}>
                 <ul className="vb-list">
                   {f.skills.map((x) => {
                     const st = status[x.id];
                     return (
                       <li key={x.id}>
-                        {x.video_url
+                        {x.video_url && x.video_url !== familyVideoUrl(steps)
                           ? <button className="vb-play" aria-label={`Watch ${skillLabel(x)}`}
-                            onClick={() => onPlay({ url: x.video_url, title: skillLabel(x), note: st === 'mine' ? '' : 'Just watch this one for now. Ask your coach before you try it.' })}><Icon name="play" size={18} /></button>
+                            onClick={() => onPlay({ url: x.video_url, title: skillLabel(x), note: st === 'mine' ? '' : ASK })}><Icon name="play" size={18} /></button>
                           : <span className="vb-play none"><Icon name="play" size={18} /></span>}
                         <span className="grow">{x.name}{x.target && <span className="target">{x.target}</span>}
-                          {isHowTo(x) && x.video_url && <small className="howto-tag"> {HOWTO}</small>}</span>
+                          {isHowTo(x) && x.video_url && x.video_url !== familyVideoUrl(steps) && <small className="howto-tag"> {HOWTO}</small>}</span>
                         <GifThumb url={x.gif_url} title={skillLabel(x)} size={44} />
                         <span className={`st st-${st}`}>{TAG[st]}</span>
                       </li>

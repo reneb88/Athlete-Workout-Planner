@@ -65,13 +65,13 @@ export function PrintSheet({ data, skillById, showNotes = false, poster = false,
             <div key={f.key} className="ps-fam">
               <h3>{f.name} <small>{s.name}</small>
                 {buildsOn[familyKey(f.skills[0])] && <small className="ps-builds"> · builds on {buildsOn[familyKey(f.skills[0])].join(', ')}</small>}
-                {(() => { const u = familyVideoUrl(familySkills(Object.values(skillById), f.name)); return u && <SheetVideo url={u} label={HOWTO.toLowerCase()} qr={qr} />; })()}</h3>
+                {(() => { const u = familyVideoUrl(familySkills(Object.values(skillById), f.name)); return u && <SheetVideo url={shareUrl(u)} label={HOWTO.toLowerCase()} qr={qr} />; })()}</h3>
               <ul>
                 {f.skills.map((sk) => (
                   <li key={sk.id}>
                     <span className={`ps-box ${done.has(`skill:${sk.id}`) ? 'on' : ''}`} />
                     <span>{skillLabel(sk)}{isVariant(sk, f) && <small className="ps-variant"> ({sk.subcategory || sk.category})</small>}{data.fresh?.has(`skill:${sk.id}`) && !data.onlyNew && <b className="ps-new"> NEW</b>}</span>
-                    {sk.video_url && <SheetVideo url={shareUrl(sk.video_url)} label={isHowTo(sk) ? HOWTO.toLowerCase() : 'video'} qr={qr} />}
+                    {sk.video_url && sk.video_url !== familyVideoUrl(familySkills(Object.values(skillById), f.name)) && <SheetVideo url={shareUrl(sk.video_url)} label={isHowTo(sk) ? HOWTO.toLowerCase() : 'video'} qr={qr} />}
                     {showNotes && sk.teaching_notes && <em className="ps-note">{sk.teaching_notes}</em>}
                     {prereqText(sk, skillById) && <em className="ps-note">Before this: {prereqText(sk, skillById)}</em>}
                     {sk.leads_to && <em className="ps-note">→ Next skill: {familyName(sk.leads_to)}</em>}

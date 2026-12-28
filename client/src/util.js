@@ -70,8 +70,8 @@ export function matchesSearch(skill, q) {
   return q.toLowerCase().split(/\s+/).filter(Boolean).every((t) => hay.includes(t));
 }
 
-/** What a skill's video is called: a full lesson ("How to do the skill") or a short clip. */
-export const HOWTO = 'How to do the skill';
+/** What a full lesson is called. Short clips of a skill are just "video". */
+export const HOWTO = 'Instructional video';
 export const isHowTo = (s) => s?.video_kind === 'howto';
 
 export function skillLabel(s) {
@@ -253,10 +253,15 @@ export function shareUrl(url) {
   return start ? `${base}#t=${start}` : base;
 }
 
-/** The one video a whole family shares (if its steps all use the same video), as a share link from the start. */
+/**
+ * A family's instructional video: the lesson on its first step, or else one long video that all its steps share.
+ * Blank when there is none (the button is then left out). Lessons on later steps stay with those steps.
+ */
 export function familyVideoUrl(familySteps) {
+  const base = familySteps[0];
+  if (isHowTo(base) && base.video_url) return base.video_url;
   const bases = [...new Set(familySteps.map((s) => splitVideo(s.video_url).base).filter(Boolean))];
-  return bases.length === 1 && familySteps.filter((s) => s.video_url).length > 1 ? shareUrl(bases[0]) : '';
+  return bases.length === 1 && familySteps.filter((s) => s.video_url).length > 1 ? bases[0] : '';
 }
 
 /** 'videos' (video board) or 'checklist' for an athlete: their own setting, else automatic by age. */

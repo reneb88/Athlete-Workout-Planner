@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { api } from '../api.js';
-import { DiffSelect, DiffStars, Check, Confirm, Disclosure, Empty, FamilySelect, Field, GifThumb, Icon, Modal, ReTags, SearchBox, Seg, SortableList, VideoModal, useApp, useOpenSet } from '../components.jsx';
+import { InstructionalVideo, DiffSelect, DiffStars, Check, Confirm, Disclosure, Empty, FamilySelect, Field, GifThumb, Icon, Modal, ReTags, SearchBox, Seg, SortableList, VideoModal, useApp, useOpenSet } from '../components.jsx';
 import SkillPicker from '../SkillPicker.jsx';
 import FamilyVideo from '../FamilyVideo.jsx';
 import { duplicateSkill } from '../duplicate.js';
@@ -16,6 +16,7 @@ export default function Library() {
   const [deleting, setDeleting] = useState(null);
   const [video, setVideo] = useState(null);
   const [famVideo, setFamVideo] = useState(null);
+  const [famPlay, setFamPlay] = useState(null);
   const tree = useOpenSet(['c:Manipulation']);
   const buildsOn = useMemo(() => buildsOnMap(skills), [skills]);
 
@@ -89,8 +90,10 @@ export default function Library() {
               {s.families.map((f) => (
                 <Disclosure key={f.key} level={2} open={isOpen(f.key)} onToggle={() => tree.toggle(f.key)}
                   header={<><h4>{f.name}</h4>{buildsOn[familyKey(f.skills[0])] && <span className="tag back">Builds on {buildsOn[familyKey(f.skills[0])].join(', ')}</span>}<span className="count">{f.skills.length}</span>
-                    <button className="btn ghost sm push" onClick={(e) => { e.stopPropagation(); setFamVideo(f); }}>
-                      <Icon name="play" size={16} /> One video, timed steps</button>
+                    <span className="push" />
+                    <InstructionalVideo steps={familySkills(skills, f.name)} name={f.name} onPlay={setFamPlay} />
+                    <button className="icon-btn sm" title="Set video times: use one long video for several steps" aria-label={`Set video times for ${f.name}`} onClick={(e) => { e.stopPropagation(); setFamVideo(f); }}>
+                      <Icon name="edit" size={16} /></button>
                     <button className="btn ghost sm" onClick={(e) => { e.stopPropagation(); setEditing({ category: c.name, subcategory: s.name, family: f.name }); }}>
                       <Icon name="plus" size={18} /> Add step</button></>}>
                   <SortableList className="skill-list" items={f.skills} enabled={!searching}
@@ -139,6 +142,7 @@ export default function Library() {
           onConfirm={() => run(() => api.deleteSkill(deleting.id), 'Challenge deleted')} onClose={() => setDeleting(null)} />
       )}
       {video && <VideoModal url={video.video_url} title={skillLabel(video)} onClose={() => setVideo(null)} />}
+      {famPlay && <VideoModal url={famPlay.url} title={famPlay.title} onClose={() => setFamPlay(null)} />}
       {famVideo && <FamilyVideo family={famVideo} onClose={() => setFamVideo(null)} />}
     </div>
   );
@@ -253,7 +257,7 @@ export function SkillEditor({ skill, onClose, onSaved }) {
         <Field label="What the video shows">
           <select className="select" value={f.video_kind || ''} onChange={set('video_kind')}>
             <option value="">A clip of the skill</option>
-            <option value="howto">How to do the skill (full lesson)</option>
+            <option value="howto">Instructional video (full lesson)</option>
           </select>
         </Field>
         <Field label="GIF link" hint="An animated GIF of the skill (shows as a small moving preview)">

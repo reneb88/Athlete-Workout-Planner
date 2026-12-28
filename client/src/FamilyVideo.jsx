@@ -49,7 +49,7 @@ export default function FamilyVideo({ family, onClose }) {
   }
 
   return (
-    <Modal title={`One video, timed steps · ${family.name}`} onClose={onClose} wide
+    <Modal title={`Set video times · ${family.name}`} onClose={onClose} wide
       footer={<><button className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary" onClick={save}>Save</button></>}>
       <Field label="Video that covers these steps" hint="Paste the Vimeo link (or YouTube / .mp4). Private/unlisted Vimeo links work too.">
         <input type="url" inputMode="url" value={base} onChange={(e) => setBase(e.target.value)} placeholder="https://vimeo.com/…" autoFocus={!base} />

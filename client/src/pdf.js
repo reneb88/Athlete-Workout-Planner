@@ -137,21 +137,28 @@ export async function exportPdfMany(sheets, { showNotes = false, poster = false,
       catBand(c.name, CAT_COLORS[c.name] || NAVY);
       for (const s of c.subs) for (const f of s.families) {
         // Keep a family together in one column when it fits.
-        const rows = f.skills.map((sk) => rowLines(skillLabel(sk), sk.video_url ? linkWidth(isHowTo(sk) ? HOWTO.toLowerCase() : 'video') : 0, showNotes ? sk.teaching_notes : '', qr && !!sk.video_url).h
+        const famVideo = familyVideoUrl(familySkills(all, f.name));
+        const famUrl = famVideo ? shareUrl(famVideo) : '';
+        const headH = famUrl && qr ? QR + 6 : 14;
+        // The first step's lesson is the family's instructional video, shown once beside the family name.
+        const own = (sk) => (sk.video_url && sk.video_url !== famVideo ? sk.video_url : '');
+        const rows = f.skills.map((sk) => rowLines(skillLabel(sk), own(sk) ? linkWidth(isHowTo(sk) ? HOWTO.toLowerCase() : 'video') : 0, showNotes ? sk.teaching_notes : '', qr && !!own(sk)).h
           + (comboByCheckpoint[sk.id] || []).length * 14);
-        const famH = 15 + rows.reduce((a, b) => a + b, 0);
-        if (famH < bottom - top) room(famH); else room(15 + (rows[0] || 0));
-        const famUrl = familyVideoUrl(familySkills(all, f.name));
+        const famH = headH + 1 + rows.reduce((a, b) => a + b, 0);
+        if (famH < bottom - top) room(famH); else room(headH + 1 + (rows[0] || 0));
         const x = x0();
         text(f.name, x, y + 9, { size: FS.fam, style: 'bold', color: NAVY });
         doc.setFont('helvetica', 'bold'); doc.setFontSize(FS.fam);
         const nameW = doc.getTextWidth(f.name);
         text(s.name, x + nameW + 5, y + 9, { size: 6.8, color: GREY });
-        if (famUrl) link(HOWTO.toLowerCase(), famUrl, x + colW, y + 9);
-        y += 14;
+        if (famUrl) {
+          link(HOWTO.toLowerCase(), famUrl, x + colW - (qr ? QR + 8 : 0), y + (qr ? 20 : 9));
+          if (qr) qrCode(famUrl, x + colW - QR, y + 2);
+        }
+        y += headH;
         for (const sk of f.skills) {
           item(skillLabel(sk) + (isVariant(sk, f) ? ` (${sk.subcategory || sk.category})` : '') + (fresh?.has(`skill:${sk.id}`) && !onlyNew ? '  NEW' : ''), {
-            done: done.has(`skill:${sk.id}`), url: sk.video_url ? shareUrl(sk.video_url) : '', ...(isHowTo(sk) ? { word: HOWTO.toLowerCase() } : {}), gif: sk.gif_url || '', note: [prereqText(sk, Object.fromEntries(all.map((x) => [x.id, x]))) && `Before this: ${prereqText(sk, Object.fromEntries(all.map((x) => [x.id, x])))}`, showNotes ? sk.teaching_notes : ''].filter(Boolean).join(' · '),
+            done: done.has(`skill:${sk.id}`), url: own(sk) ? shareUrl(own(sk)) : '', ...(isHowTo(sk) ? { word: HOWTO.toLowerCase() } : {}), gif: sk.gif_url || '', note: [prereqText(sk, Object.fromEntries(all.map((x) => [x.id, x]))) && `Before this: ${prereqText(sk, Object.fromEntries(all.map((x) => [x.id, x])))}`, showNotes ? sk.teaching_notes : ''].filter(Boolean).join(' · '),
           });
           for (const cb of comboByCheckpoint[sk.id] || []) {
             item(`Try this combo: ${cb.name}`, { done: done.has(`combo:${cb.id}`), url: cb.video_url ? shareUrl(cb.video_url) : '', scan: false, color: ORANGE, style: 'bolditalic' });
