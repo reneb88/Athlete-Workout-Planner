@@ -141,7 +141,7 @@ export function embedUrl(url) {
       const q = new URLSearchParams({ rel: '0', playsinline: '1' });
       if (start) q.set('start', String(start));
       if (end) q.set('end', String(end));
-      if (start || end) q.set('autoplay', '1');
+      q.set('autoplay', '1');
       return `https://www.youtube.com/embed/${id}?${q}`;
     };
     if (host === 'youtu.be') return yt(u.pathname.slice(1));
@@ -155,7 +155,7 @@ export function embedUrl(url) {
       if (v) {
         const q = new URLSearchParams({ playsinline: '1', dnt: '1' });
         if (v.hash) q.set('h', v.hash);
-        if (start || end) q.set('autoplay', '1');
+        q.set('autoplay', '1');
         return `https://player.vimeo.com/video/${v.id}?${q}${start ? `#t=${start}s` : ''}`;
       }
     }
@@ -236,14 +236,16 @@ function youtubeId(url) {
 
 /**
  * A link to give athletes (PDFs, printouts): opens the video on its own site at the step's start time.
+ * It starts by itself where the browser allows it. Phones and computers block a new page from playing
+ * sound on its own, so short clips use `silent` (they start muted); lessons need one tap, to keep the sound.
  * Vimeo uses #t=…s, YouTube uses ?t=…; the "end" time can't be carried outside the app.
  */
-export function shareUrl(url) {
+export function shareUrl(url, { silent = false } = {}) {
   if (!url) return '';
   const { start, chapter } = splitVideo(url);
   const v = vimeoInfo(url);
   // Use Vimeo's player link: it works for videos set to "embed only / hide from Vimeo", where vimeo.com/… shows "page not found".
-  if (v) return `https://player.vimeo.com/video/${v.id}${v.hash ? `?h=${v.hash}` : ''}${start ? `#t=${start}s` : ''}`;
+  if (v) return `https://player.vimeo.com/video/${v.id}?${v.hash ? `h=${v.hash}&` : ''}autoplay=1${silent ? '&muted=1' : ''}${start ? `#t=${start}s` : ''}`;
   const yt = youtubeId(url);
   if (yt) return `https://youtu.be/${yt}${start ? `?t=${start}` : ''}`;
   const { base } = splitVideo(url);
