@@ -5,7 +5,7 @@ import SkillPicker from '../SkillPicker.jsx';
 import NextPicker from '../NextPicker.jsx';
 import FamilyVideo from '../FamilyVideo.jsx';
 import { duplicateSkill } from '../duplicate.js';
-import { nextLabel, diffMatch, CATEGORIES, REQUIRED_ELEMENTS, reList, buildTree, buildsOnMap, familyHomes, familyKey, familyName, familySkills, homeOf, isVariant, matchesSearch, skillLabel } from '../util.js';
+import { isKept, nextLabel, diffMatch, CATEGORIES, REQUIRED_ELEMENTS, reList, buildTree, buildsOnMap, familyHomes, familyKey, familyName, familySkills, homeOf, isVariant, matchesSearch, skillLabel } from '../util.js';
 
 export default function Library() {
   const { skills, combos, run, skillById } = useApp();
@@ -18,6 +18,7 @@ export default function Library() {
   const [video, setVideo] = useState(null);
   const [famVideo, setFamVideo] = useState(null);
   const [famPlay, setFamPlay] = useState(null);
+  const [flat, setFlat] = useState(false); // one long A–Z list instead of sections
   const tree = useOpenSet(['c:Manipulation']);
   const buildsOn = useMemo(() => buildsOnMap(skills), [skills]);
 
@@ -33,6 +34,7 @@ export default function Library() {
     (flag === 'all' || (flag === 'review' && s.review_notes) || (flag === 'video' && s.video_url) ||
       (flag === 'novideo' && !s.video_url) || (flag === 'combo' && comboBySkill[s.id]) || (flag === 're-any' && reList(s).length) || (flag.startsWith('re:') && reList(s).includes(flag.slice(3))))), [skills, homes, cat, q, flag, comboBySkill, diff]);
   const nodes = useMemo(() => buildTree(filtered, skills).filter((c) => c.subs.length), [filtered, skills]);
+  const az = useMemo(() => [...filtered].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })), [filtered]);
   const searching = q.trim() || flag !== 'all' || diff !== 'any';
   const isOpen = (k) => searching || tree.isOpen(k);
 
@@ -82,7 +84,8 @@ export default function Library() {
             {REQUIRED_ELEMENTS.map((r) => <option key={r} value={`re:${r}`}>Required: {r}</option>)}
           </optgroup>
         </select>
-        {!searching && (
+        <Seg value={flat ? 'list' : 'sections'} onChange={(v) => setFlat(v === 'list')} options={[{ value: 'sections', label: 'Sections' }, { value: 'list', label: 'A–Z list' }]} />
+        {!searching && !flat && (
           <div className="btn-group">
             <button className="btn ghost sm" onClick={() => tree.setMany(allKeys, true)}>Expand all</button>
             <button className="btn ghost sm" onClick={() => tree.setOpen(new Set())}>Collapse all</button>
@@ -92,7 +95,27 @@ export default function Library() {
 
       {nodes.length === 0 && <Empty title="No challenges match">Try a different search or filter.</Empty>}
 
-      {nodes.map((c) => (
+      {flat && az.length > 0 && (
+        <ul className="skill-list card">
+          {az.map((sk) => (
+            <li key={sk.id} data-skill={sk.id} className="skill-row">
+              <div className="skill-main" onClick={() => setEditing(sk)}>
+                <div className="skill-name">{sk.name}{sk.target && <span className="target">{sk.target}</span>}<DiffStars skill={sk} /></div>
+                <div className="skill-meta">
+                  <span className="tag">{isKept(sk) ? `${sk.category} · not in a section` : `${sk.category} · ${sk.family}`}</span>
+                </div>
+              </div>
+              <div className="row-actions">
+                {sk.video_url && <button className="icon-btn accent" aria-label={`Play video of ${sk.name}`} onClick={() => setVideo(sk)}><Icon name="play" /></button>}
+                <button className="icon-btn" aria-label={`Edit ${sk.name}`} onClick={() => setEditing(sk)}><Icon name="edit" /></button>
+                <button className="icon-btn danger" aria-label={`Delete ${sk.name}`} onClick={() => setDeleting(sk)}><Icon name="trash" /></button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {!flat && nodes.map((c) => (
         <Disclosure key={c.key} level={0} open={isOpen(c.key)} onToggle={() => tree.toggle(c.key)}
           className={`cat-${c.name.toLowerCase()}`}
           header={<><h2>{c.name}</h2><span className="count">{c.subs.reduce((n, s) => n + s.families.reduce((m, f) => m + f.skills.length, 0), 0)}</span></>}>
@@ -150,8 +173,10 @@ export default function Library() {
 
       {editing && <SkillEditor skill={editing} onClose={() => setEditing(null)} />}
       {deleting && (
-        <Confirm text={`Delete “${skillLabel(deleting)}” (${deleting.id}) from ${deleting.family}? It will be removed from every athlete’s workout.`}
-          onConfirm={() => run(() => api.deleteSkill(deleting.id), 'Challenge deleted')} onClose={() => setDeleting(null)} />
+        <Confirm text={isKept(deleting)
+          ? `Delete “${skillLabel(deleting)}” (${deleting.id}) for good? This also removes its video link and can’t be undone.`
+          : `Take “${skillLabel(deleting)}” (${deleting.id}) out of ${deleting.family}? It comes off every athlete’s workout, but the skill and its video stay in the main library under “Kept in main library”.`}
+          onConfirm={() => run(() => api.deleteSkill(deleting.id), isKept(deleting) ? 'Deleted for good' : 'Kept in the main library')} onClose={() => setDeleting(null)} />
       )}
       {video && <VideoModal url={video.video_url} title={skillLabel(video)} onClose={() => setVideo(null)} />}
       {famPlay && <VideoModal url={famPlay.url} title={famPlay.title} onClose={() => setFamPlay(null)} />}

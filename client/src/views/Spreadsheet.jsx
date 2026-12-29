@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { Check, Confirm, FamilySelect, Icon, Modal, SearchBox, Seg, useApp } from '../components.jsx';
 import { duplicateSkill } from '../duplicate.js';
-import { CATEGORIES, buildTree, familyHomes, homeOf, matchesSearch } from '../util.js';
+import { isKept, CATEGORIES, buildTree, familyHomes, homeOf, matchesSearch } from '../util.js';
 
 /*
  * Spreadsheet-style editor. Every cell is editable in place; a change is saved when you
@@ -289,7 +289,7 @@ export default function Spreadsheet() {
       )}
 
       {del && (
-        <Confirm text={`Delete ${del.id} “${del.name}”? This also removes it from athletes’ workouts.`}
+        <Confirm text={`Delete ${del.id} “${del.name}”? This also removes it from athletes’ workouts.${cfg.noun === 'challenge' ? (isKept(del) ? ' It will be deleted for good, with its video link.' : ' The skill and its video stay in the main library under “Kept in main library”.') : ''}`}
           onConfirm={() => run(() => cfg.remove(del.id), 'Row deleted')} onClose={() => setDel(null)} />
       )}
     </div>

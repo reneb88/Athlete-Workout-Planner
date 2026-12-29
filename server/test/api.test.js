@@ -65,7 +65,17 @@ test('skill CRUD, reorder and new IDs', async () => {
   assert.equal(s.getSkill('S241').sequence, 1);
   s.updateSkill('S241', { video_url: 'https://youtu.be/x' });
   assert.equal(s.getSkill('S241').video_url, 'https://youtu.be/x');
+  // Deleting from a section keeps the skill and its video in the main library…
+  s.saveWorkout('A05', { skill_ids: ['S241'], combo_ids: [] });
   assert.ok(s.deleteSkill('S241'));
+  assert.equal(s.getSkill('S241').family, 'Kept in main library');
+  assert.equal(s.getSkill('S241').category, 'Power');
+  assert.equal(s.getSkill('S241').video_url, 'https://youtu.be/x');
+  assert.ok(!s.snapshot().skillUse.S241);
+  // …and deleting it from there removes it for good.
+  assert.ok(s.deleteSkill('S241'));
+  assert.ok(!s.getSkill('S241'));
+  assert.equal(s.deleteSkill('S241'), false);
 });
 
 test('export → import round-trip keeps everything', async () => {

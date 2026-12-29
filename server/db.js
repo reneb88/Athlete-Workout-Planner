@@ -5,6 +5,9 @@ import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 
 export const CATEGORIES = ['Manipulation', 'Multiples', 'Power'];
+/** Where a skill goes when it is deleted from its section. */
+export const KEPT_SUBCATEGORY = 'Not in a section';
+export const KEPT_FAMILY = 'Kept in main library';
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS skills (
@@ -363,7 +366,22 @@ class Store {
     s.leads_to = next.family;
   }
 
-  deleteSkill(id) {
+  /**
+   * Taking a skill out of its section keeps it (with its video) in the main library, in the
+   * KEPT_FAMILY list. Deleting it from that list, or passing forever, removes it for good.
+   */
+  deleteSkill(id, { forever = false } = {}) {
+    const cur = this.getSkill(id);
+    if (!cur) return false;
+    if (!forever && famKey(cur.family) !== famKey(KEPT_FAMILY)) {
+      return tx(this.db, () => {
+        this.db.prepare("UPDATE skills SET next_skill = '' WHERE next_skill = ?").run(id);
+        this.db.prepare("DELETE FROM progress WHERE item_type = 'skill' AND item_id = ?").run(id);
+        this.db.prepare('DELETE FROM skill_assignments WHERE skill_id = ?').run(id);
+        this.updateSkill(id, { subcategory: KEPT_SUBCATEGORY, family: KEPT_FAMILY, leads_to: '', next_skill: '' });
+        return true;
+      });
+    }
     return tx(this.db, () => {
       this.db.prepare("UPDATE skills SET next_skill = '' WHERE next_skill = ?").run(id);
       this.db.prepare("DELETE FROM progress WHERE item_type = 'skill' AND item_id = ?").run(id);

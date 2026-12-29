@@ -7,6 +7,10 @@ export const famId = (s) => String((s && s.family) || 'General').trim().toLowerC
  * Where each family "lives": the category/subcategory of its first step (normally the manipulation
  * core skill). Multiples variants of that skill appear inside the same family.
  */
+/** Skills taken out of their section wait here (same name as in server/db.js). */
+export const KEPT_FAMILY = 'Kept in main library';
+export const isKept = (s) => (s.family || '').trim().toLowerCase() === KEPT_FAMILY.toLowerCase();
+
 export function familyHomes(all) {
   const homes = new Map();
   for (const s of all) {
