@@ -139,7 +139,7 @@ export default function AthleteView({ athleteId, publicToken, initial }) {
                           {s.required_elements && <div className="skill-meta"><ReTags skill={s} /></div>}
                         </div>
                         <GifThumb url={s.gif_url} title={skillLabel(s)} size={52} />
-                        {s.video_url && <button className="icon-btn accent lg" aria-label="Watch demo" onClick={(e) => { e.stopPropagation(); setVideo({ url: s.video_url, title: skillLabel(s) }); }}><Icon name="play" /></button>}
+                        {s.video_url && <button className="icon-btn accent lg" aria-label="Watch demo" onClick={(e) => { e.stopPropagation(); setVideo({ url: s.video_url, more: s.extra_videos, title: skillLabel(s) }); }}><Icon name="play" /></button>}
                       </div>
                       {comboByCheckpoint[s.id]?.map((c) => {
                         const cOn = done.has(`combo:${c.id}`);
@@ -205,7 +205,7 @@ export default function AthleteView({ athleteId, publicToken, initial }) {
       <CoachNotes athlete={athlete} notes={w.notes || []} onChange={(notes) => setW((x) => ({ ...x, notes }))} onPlay={setVideo} readOnly={readOnly} />
       {!readOnly && <History w={w} lastPrinted={w.last_printed_at} />}
       <PrintSheet data={{ athlete, skills: assignedSkills, combos: assignedCombos, done, comboByCheckpoint, fresh, notes: w.notes }} skillById={skillById} videoBoard={board} />
-      {video && <VideoModal url={video.url} title={video.title} onClose={() => setVideo(null)} />}
+      {video && <VideoModal url={video.url} more={video.more} title={video.title} onClose={() => setVideo(null)} />}
     </div>
   );
 }

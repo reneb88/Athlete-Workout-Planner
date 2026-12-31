@@ -66,11 +66,20 @@ export function Modal({ title, onClose, children, footer, wide }) {
   );
 }
 
-export function VideoModal({ url, title, onClose }) {
+export function VideoModal({ url: mainUrl, more, title, onClose }) {
+  // The first video is the skill's own (instructional / long) video; `more` are extra clips after it.
+  const list = [{ label: 'Main video', url: mainUrl }, ...(more || [])].filter((v) => v.url);
+  const [pick, setPick] = useState(0);
+  const url = list[pick]?.url || mainUrl;
   const src = embedUrl(url);
   const { start, end, chapter } = splitVideo(url);
   return (
     <Modal title={title} onClose={onClose} wide>
+      {list.length > 1 && (
+        <div className="btn-group video-pick">
+          {list.map((v, i) => <button key={i} className={`btn sm ${i === pick ? 'primary' : 'ghost'}`} onClick={() => setPick(i)}>{i + 1}. {v.label || `Video ${i + 1}`}</button>)}
+        </div>
+      )}
       {(start || end) && <p className="muted small">Plays {formatTime(start || 0)}{end ? `–${formatTime(end)}` : ' onwards'}</p>}
       {chapter && !start && (
         <p className="banner warn small">This is a Vimeo <b>chapter</b> link — the player inside the app can’t jump to chapters, so it starts at 0:00.
@@ -80,7 +89,7 @@ export function VideoModal({ url, title, onClose }) {
         isDirectVideo(src)
           ? <video className="video-frame" src={src} controls autoPlay playsInline />
           : isVimeo(url)
-            ? <VimeoClip src={src} start={start} end={end} title={title} />
+            ? <VimeoClip key={src} src={src} start={start} end={end} title={title} />
             : <iframe className="video-frame" src={src} title={title} allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowFullScreen />
       ) : (
         <p className="muted">This link can’t be played inside the app.</p>

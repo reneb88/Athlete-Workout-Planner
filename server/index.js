@@ -18,6 +18,12 @@ export async function createApp({ dbFile, seedFile } = {}) {
     const counts = store.importData(await parseWorkbook(fs.readFileSync(seed)));
     console.log(`Seeded database from ${path.basename(seed)}:`, counts);
   }
+  // One time: add the Encycropedia Vimeo videos (data/encycropedia-videos.json) to the library.
+  const encFile = path.join(ROOT, 'data', 'encycropedia-videos.json');
+  if (fs.existsSync(encFile) && !store.db.prepare("SELECT 1 FROM settings WHERE key = 'encycropedia_v1'").get()) {
+    console.log('Encycropedia videos:', store.mergeEncycropedia(JSON.parse(fs.readFileSync(encFile, 'utf8'))));
+    store.db.prepare("INSERT INTO settings (key, value) VALUES ('encycropedia_v1', '1')").run();
+  }
 
   const app = express();
   // Hosting services (Render, Railway, Fly…) sit in front of the app and handle https.

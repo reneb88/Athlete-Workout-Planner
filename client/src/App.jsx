@@ -10,6 +10,7 @@ import DataPage from './views/DataPage.jsx';
 import PrintCenter from './views/PrintCenter.jsx';
 import Spreadsheet from './views/Spreadsheet.jsx';
 import Login from './views/Login.jsx';
+import ToPlace from './views/ToPlace.jsx';
 import Filming from './views/Filming.jsx';
 import PublicAthlete from './views/PublicAthlete.jsx';
 
@@ -17,6 +18,7 @@ const NAV = [
   { id: 'designer', label: 'Workout Designer', short: 'Designer' },
   { id: 'print', label: 'Print', short: 'Print' },
   { id: 'library', label: 'Master Library', short: 'Library' },
+  { id: 'place', label: 'To place', short: 'To place' },
   { id: 'combos', label: 'Combo Library', short: 'Combos' },
   { id: 'sheet', label: 'Spreadsheet', short: 'Sheet' },
   { id: 'film', label: 'Film list', short: 'Film' },
@@ -136,7 +138,8 @@ export default function App() {
             {route.page === 'print' && <PrintCenter initial={route.arg} key={route.arg || 'print'} />}
             {route.page === 'sheet' && <Spreadsheet />}
             {route.page === 'film' && <Filming />}
-            {!['designer', 'library', 'combos', 'athletes', 'athlete', 'data', 'print', 'sheet', 'film'].includes(route.page) && <Designer />}
+            {route.page === 'place' && <ToPlace />}
+            {!['designer', 'library', 'combos', 'athletes', 'athlete', 'data', 'print', 'sheet', 'film', 'place'].includes(route.page) && <Designer />}
           </AppCtx.Provider>
         )}
       </main>

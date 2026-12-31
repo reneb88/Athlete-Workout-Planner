@@ -59,6 +59,8 @@ const SKILL_ALIASES = {
   film_status: ['Film status'],
   film_assignee: ['Film assigned to', 'Filmed by'],
   film_note: ['Film note', 'Filming note'],
+  ijru_level: ['IJRU level', 'IJRU level (Encycropedia)', 'Encycropedia level'],
+  extra_videos: ['More videos', 'Extra videos'],
 };
 
 export async function parseWorkbook(buffer) {
@@ -183,8 +185,10 @@ export async function buildWorkbook(store) {
     { header: 'Film assigned to', key: 'film_assignee', width: 18 },
     { header: 'Film note', key: 'film_note', width: 30 },
     { header: 'GIF', key: 'gif_url', width: 40 },
+    { header: 'IJRU level', key: 'ijru_level', width: 10 },
+    { header: 'More videos', key: 'extra_videos', width: 50 },
   ];
-  for (const s of snap.skills) lib.addRow({ ...s, prerequisites: s.prerequisites.join(', '), leads_to: s.leads_to ? s.leads_to.split('|').join(' › ') : '' });
+  for (const s of snap.skills) lib.addRow({ ...s, extra_videos: s.extra_videos.map((v) => (v.label ? `${v.label}: ${v.url}` : v.url)).join('; '), prerequisites: s.prerequisites.join(', '), leads_to: s.leads_to ? s.leads_to.split('|').join(' › ') : '' });
   styleHeader(lib);
 
   const ros = wb.addWorksheet('Athlete Roster');

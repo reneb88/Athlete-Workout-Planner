@@ -124,7 +124,8 @@ CREATE TABLE IF NOT EXISTS templates (
 
 const SKILL_FIELDS = ['category', 'subcategory', 'family', 'name', 'level', 'sequence', 'target',
   'prerequisites', 'related', 'video_url', 'teaching_notes', 'common_mistakes', 'source_page',
-  'review_notes', 'leads_to', 'required_elements', 'film_status', 'film_assignee', 'film_note', 'gif_url', 'sort_order'];
+  'review_notes', 'leads_to', 'required_elements', 'film_status', 'film_assignee', 'film_note', 'gif_url', 'sort_order',
+  'extra_videos', 'ijru_level'];
 
 const str = (v) => (v === null || v === undefined ? '' : String(v).trim());
 
@@ -187,13 +188,16 @@ export function openDb(file) {
   }
   // Migrations: add columns that newer versions use.
   for (const [table, col] of [['skills', 'required_elements'], ['skills', 'film_status'], ['skills', 'film_assignee'], ['skills', 'film_note'],
-    ['combos', 'film_status'], ['combos', 'film_assignee'], ['combos', 'film_note'], ['athletes', 'view_style'], ['skills', 'gif_url'], ['athletes', 'last_printed_at'], ['athlete_notes', 'combo_id'], ['athletes', 'share_token'], ['athlete_notes', 'skill_id']]) {
+    ['combos', 'film_status'], ['combos', 'film_assignee'], ['combos', 'film_note'], ['athletes', 'view_style'], ['skills', 'gif_url'], ['athletes', 'last_printed_at'], ['athlete_notes', 'combo_id'], ['athletes', 'share_token'], ['athlete_notes', 'skill_id'], ['skills', 'ijru_level']]) {
     if (!db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === col)) {
       db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`);
     }
   }
   if (!db.prepare('PRAGMA table_info(athlete_notes)').all().some((c) => c.name === 'videos')) {
     db.exec("ALTER TABLE athlete_notes ADD COLUMN videos TEXT NOT NULL DEFAULT '[]'");
+  }
+  if (!db.prepare('PRAGMA table_info(skills)').all().some((c) => c.name === 'extra_videos')) {
+    db.exec("ALTER TABLE skills ADD COLUMN extra_videos TEXT NOT NULL DEFAULT '[]'");
   }
   const store = new Store(db);
   // One time: link existing "Try …" steps to the family they lead to.
@@ -238,14 +242,15 @@ function nextId(db, table, prefix, width) {
 
 function parseSkill(row) {
   if (!row) return row;
-  return { ...row, prerequisites: JSON.parse(row.prerequisites || '[]') };
+  return { ...row, prerequisites: JSON.parse(row.prerequisites || '[]'), extra_videos: parseVideos(row.extra_videos || '[]') };
 }
 
 export function normalizeSkill(input) {
   const s = {};
   for (const f of SKILL_FIELDS) if (f in input) s[f] = input[f];
   for (const f of ['category', 'subcategory', 'family', 'name', 'level', 'target', 'related', 'video_url',
-    'teaching_notes', 'common_mistakes', 'source_page', 'review_notes', 'leads_to', 'gif_url']) if (f in s) s[f] = str(s[f]);
+    'teaching_notes', 'common_mistakes', 'source_page', 'review_notes', 'leads_to', 'gif_url', 'ijru_level']) if (f in s) s[f] = str(s[f]);
+  if ('extra_videos' in s) s.extra_videos = JSON.stringify(parseVideos(s.extra_videos));
   if ('sequence' in s) s.sequence = Number(s.sequence) || 0;
   if ('sort_order' in s) s.sort_order = Number(s.sort_order) || 0;
   if ('required_elements' in s) s.required_elements = normalizeRequired(s.required_elements);
@@ -294,6 +299,52 @@ class Store {
         'SELECT athlete_id, COUNT(*) AS n FROM skill_assignments GROUP BY athlete_id').all()
         .map((r) => [r.athlete_id, r.n])),
     };
+  }
+
+  /**
+   * Add Encycropedia videos to the library. A skill's own first video (the instructional / long one)
+   * is never replaced: a new link only becomes the first video when the skill has none, otherwise it
+   * is added after it. Skills that aren't in the library yet are added under "Encycropedia (to place)"
+   * with no difficulty, so they show on the To place page. Safe to run again: known links are skipped.
+   */
+  mergeEncycropedia(rows) {
+    const counts = { matched: 0, videos: 0, created: 0 };
+    const vid = (u) => (String(u).match(/vimeo\.com\/(?:video\/)?(\d+)/) || [])[1] || String(u).trim();
+    const catOf = (r) => (/manip/i.test(r.category) ? 'Manipulation' : /multi/i.test(r.category) ? 'Multiples'
+      : /power|gym/i.test(r.category) ? 'Power' : Number(String(r.multiple).split('-')[0]) > 1 ? 'Multiples' : 'Manipulation');
+    tx(this.db, () => {
+      const all = this.db.prepare('SELECT * FROM skills').all().map(parseSkill);
+      const byName = new Map();
+      for (const sk of all) {
+        const k = normName(sk.name);
+        if (!byName.has(k)) byName.set(k, []);
+        byName.get(k).push(sk);
+      }
+      for (const r of rows || []) {
+        const name = str(r.name), url = str(r.url);
+        if (!name || !/^https?:\/\//.test(url)) continue;
+        const found = byName.get(normName(name));
+        if (found) {
+          counts.matched++;
+          for (const sk of found) {
+            const have = [sk.video_url, ...sk.extra_videos.map((x) => x.url)].filter(Boolean).map(vid);
+            const upd = {};
+            if (!sk.video_url) { upd.video_url = url; sk.video_url = url; }
+            else if (!have.includes(vid(url))) { sk.extra_videos = [...sk.extra_videos, { label: 'Encycropedia', url }]; upd.extra_videos = sk.extra_videos; }
+            if (str(r.level) && !sk.ijru_level) upd.ijru_level = str(r.level);
+            if (upd.video_url || upd.extra_videos) counts.videos++;
+            if (Object.keys(upd).length) this.updateSkill(sk.id, upd);
+          }
+        } else {
+          const base = str(r.base) || name;
+          const sk = this.createSkill({ category: catOf(r), subcategory: 'Encycropedia (to place)', family: `Encycropedia: ${base}`,
+            name, video_url: url, ijru_level: str(r.level), source_page: 'Encycropedia' });
+          byName.set(normName(name), [sk]);
+          counts.created++;
+        }
+      }
+    });
+    return counts;
   }
 
   // ---------- Skills ----------

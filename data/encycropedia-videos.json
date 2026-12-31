@@ -1,0 +1,722 @@
+[
+ {
+  "name": "KN",
+  "category": "Rope manipulation",
+  "base": "KN",
+  "multiple": "1",
+  "level": "2",
+  "url": "https://player.vimeo.com/video/1258423661"
+ },
+ {
+  "name": "Backward EB toad",
+  "category": "Rope manipulation",
+  "base": "EB Toad",
+  "multiple": "1",
+  "level": "2",
+  "url": "https://player.vimeo.com/video/1258423662"
+ },
+ {
+  "name": "Backward EB toad double",
+  "category": "Rope manipulation",
+  "base": "EB Toad",
+  "multiple": "2",
+  "level": "3",
+  "url": "https://player.vimeo.com/video/1258423659"
+ },
+ {
+  "name": "EB TJ crougar weave",
+  "category": "Multiple",
+  "base": "EB Toad",
+  "multiple": "3",
+  "level": "5",
+  "url": "https://player.vimeo.com/video/1258423641"
+ },
+ {
+  "name": "EB TJ",
+  "category": "",
+  "base": "",
+  "multiple": "",
+  "level": "",
+  "url": "https://player.vimeo.com/video/1258423613"
+ },
+ {
+  "name": "EB TJ quad",
+  "category": "Multiple",
+  "base": "EB Toad",
+  "multiple": "4",
+  "level": "5",
+  "url": "https://player.vimeo.com/video/1258423642"
+ },
+ {
+  "name": "EB TJ AS quad",
+  "category": "Multiple",
+  "base": "EB Toad",
+  "multiple": "4",
+  "level": "6",
+  "url": "https://player.vimeo.com/video/1258423640"
+ },
+ {
+  "name": "EB TJ CL quad",
+  "category": "Multiple",
+  "base": "EB Toad",
+  "multiple": "4",
+  "level": "6",
+  "url": "https://player.vimeo.com/video/1258423631"
+ },
+ {
+  "name": "EB TJ TS quad",
+  "category": "Multiple",
+  "base": "EB Toad",
+  "multiple": "4",
+  "level": "6",
+  "url": "https://player.vimeo.com/video/1258423615"
+ },
+ {
+  "name": "EB toad wrap",
+  "category": "Rope manipulation",
+  "base": "EB Toad",
+  "multiple": "1",
+  "level": "2-3-1",
+  "url": "https://player.vimeo.com/video/1258423630"
+ },
+ {
+  "name": "EB toad to gogo",
+  "category": "Rope manipulation",
+  "base": "EB toad",
+  "multiple": "1-1",
+  "level": "2-2",
+  "url": "https://player.vimeo.com/video/1258423629"
+ },
+ {
+  "name": "Inverse EB TJ",
+  "category": "Multiple",
+  "base": "Inverse EB Toad",
+  "multiple": "3",
+  "level": "4",
+  "url": "https://player.vimeo.com/video/1258423614"
+ },
+ {
+  "name": "Crougar wrap",
+  "category": "Rope manipulation",
+  "base": "Crougar",
+  "multiple": "1",
+  "level": "1-2-1-1",
+  "url": "https://player.vimeo.com/video/1258440770"
+ },
+ {
+  "name": "Side crougar double",
+  "category": "Rope manipulation",
+  "base": "Crougar",
+  "multiple": "2",
+  "level": "2",
+  "url": "https://player.vimeo.com/video/1258440771"
+ },
+ {
+  "name": "Backward EB crougar triple",
+  "category": "Multiple",
+  "base": "Crougar",
+  "multiple": "3",
+  "level": "4",
+  "url": "https://player.vimeo.com/video/1258440769"
+ },
+ {
+  "name": "Inverse crougar",
+  "category": "Rope manipulation",
+  "base": "Inverse Crougar",
+  "multiple": "1",
+  "level": "1",
+  "url": "https://player.vimeo.com/video/1258440768"
+ },
+ {
+  "name": "Inverse crougar wrap",
+  "category": "Rope manipulation",
+  "base": "Inverse Crougar",
+  "multiple": "1",
+  "level": "1-2-1",
+  "url": "https://player.vimeo.com/video/1258440755"
+ },
+ {
+  "name": "Side inverse crougar double",
+  "category": "Rope manipulation",
+  "base": "Inverse Crougar",
+  "multiple": "2",
+  "level": "2",
+  "url": "https://player.vimeo.com/video/1258440754"
+ },
+ {
+  "name": "Backward T toad",
+  "category": "Rope manipulation",
+  "base": "T Toad",
+  "multiple": "1",
+  "level": "2",
+  "url": "https://player.vimeo.com/video/1258440753"
+ },
+ {
+  "name": "Backward side T toad double",
+  "category": "Rope manipulation",
+  "base": "T Toad",
+  "multiple": "2",
+  "level": "3",
+  "url": "https://player.vimeo.com/video/1258440752"
+ },
+ {
+  "name": "Inverse T toad",
+  "category": "Rope manipulation",
+  "base": "Inverse T toad",
+  "multiple": "1",
+  "level": "2",
+  "url": "https://player.vimeo.com/video/1258440746"
+ },
+ {
+  "name": "Backward inverse T toad",
+  "category": "Rope manipulation",
+  "base": "Inverse T toad",
+  "multiple": "1",
+  "level": "2",
+  "url": "https://player.vimeo.com/video/1258440743"
+ },
+ {
+  "name": "Side inverse T toad double",
+  "category": "Rope manipulation",
+  "base": "Inverse T toad",
+  "multiple": "2",
+  "level": "3",
+  "url": "https://player.vimeo.com/video/1258440744"
+ },
+ {
+  "name": "Inverse T toad tummy tuck quad",
+  "category": "Multiple",
+  "base": "Inverse T toad",
+  "multiple": "4",
+  "level": "6",
+  "url": "https://player.vimeo.com/video/1258440731"
+ },
+ {
+  "name": "AS",
+  "category": "Rope manipulation",
+  "base": "AS",
+  "multiple": "1",
+  "level": "2",
+  "url": "https://player.vimeo.com/video/1258899245"
+ },
+ {
+  "name": "AS switch cross",
+  "category": "Rope manipulation",
+  "base": "AS",
+  "multiple": "1-1",
+  "level": "2-3",
+  "url": "https://player.vimeo.com/video/1258899341"
+ },
+ {
+  "name": "AS double",
+  "category": "Rope manipulation",
+  "base": "AS",
+  "multiple": "2",
+  "level": "3",
+  "url": "https://player.vimeo.com/video/1258899413"
+ },
+ {
+  "name": "AS double out",
+  "category": "Rope manipulation",
+  "base": "AS",
+  "multiple": "2",
+  "level": "3",
+  "url": "https://player.vimeo.com/video/1258899791"
+ },
+ {
+  "name": "Side AS double",
+  "category": "Rope manipulation",
+  "base": "AS",
+  "multiple": "2",
+  "level": "3",
+  "url": "https://player.vimeo.com/video/1258900277"
+ },
+ {
+  "name": "AS CL double",
+  "category": "Rope manipulation",
+  "base": "AS",
+  "multiple": "2",
+  "level": "4",
+  "url": "https://player.vimeo.com/video/1258900812"
+ },
+ {
+  "name": "AS switch cross double",
+  "category": "Rope manipulation",
+  "base": "AS",
+  "multiple": "2",
+  "level": "4",
+  "url": "https://player.vimeo.com/video/1258900929"
+ },
+ {
+  "name": "EB quad",
+  "category": "Multiple",
+  "base": "EB",
+  "multiple": "4",
+  "level": "4",
+  "url": "https://player.vimeo.com/video/1258440729"
+ },
+ {
+  "name": "EB EB quad",
+  "category": "Multiple",
+  "base": "EB",
+  "multiple": "4",
+  "level": "5",
+  "url": "https://player.vimeo.com/video/1258440716"
+ },
+ {
+  "name": "TS double out",
+  "category": "Rope manipulation",
+  "base": "TS",
+  "multiple": "2",
+  "level": "3",
+  "url": "https://player.vimeo.com/video/1258440714"
+ },
+ {
+  "name": "Backward TS triple",
+  "category": "Multiple",
+  "base": "TS",
+  "multiple": "3",
+  "level": "4",
+  "url": "https://player.vimeo.com/video/1258440715"
+ },
+ {
+  "name": "Caboose",
+  "category": "Rope manipulation",
+  "base": "Caboose",
+  "multiple": "1",
+  "level": "2",
+  "url": "https://player.vimeo.com/video/1258387007"
+ },
+ {
+  "name": "Backward caboose",
+  "category": "Rope manipulation",
+  "base": "Caboose",
+  "multiple": "1",
+  "level": "2",
+  "url": "https://player.vimeo.com/video/1258387006"
+ },
+ {
+  "name": "Caboose switch cross",
+  "category": "Rope manipulation",
+  "base": "Caboose",
+  "multiple": "1-1",
+  "level": "2-3",
+  "url": "https://player.vimeo.com/video/1258387005"
+ },
+ {
+  "name": "Backward caboose switch cross",
+  "category": "Rope manipulation",
+  "base": "Caboose",
+  "multiple": "1-1",
+  "level": "2-3",
+  "url": "https://player.vimeo.com/video/1258386942"
+ },
+ {
+  "name": "Caboose double",
+  "category": "Rope manipulation",
+  "base": "Caboose",
+  "multiple": "2",
+  "level": "3",
+  "url": "https://player.vimeo.com/video/1258386937"
+ },
+ {
+  "name": "Caboose triple",
+  "category": "Multiple",
+  "base": "Caboose",
+  "multiple": "3",
+  "level": "4",
+  "url": "https://player.vimeo.com/video/1258386938"
+ },
+ {
+  "name": "Caboose quad",
+  "category": "Multiple",
+  "base": "Caboose",
+  "multiple": "4",
+  "level": "5",
+  "url": "https://player.vimeo.com/video/1258386886"
+ },
+ {
+  "name": "Forward french trick",
+  "category": "Rope manipulation",
+  "base": "Caboose",
+  "multiple": "2",
+  "level": "3",
+  "url": "https://player.vimeo.com/video/1258386879"
+ },
+ {
+  "name": "French trick",
+  "category": "Rope manipulation",
+  "base": "Caboose",
+  "multiple": "2",
+  "level": "4",
+  "url": "https://player.vimeo.com/video/1258386880"
+ },
+ {
+  "name": "French to EB",
+  "category": "Rope manipulation",
+  "base": "Caboose",
+  "multiple": "2",
+  "level": "5",
+  "url": "https://player.vimeo.com/video/1258386826"
+ },
+ {
+  "name": "French to CL",
+  "category": "Rope manipulation",
+  "base": "Caboose",
+  "multiple": "2",
+  "level": "5",
+  "url": "https://player.vimeo.com/video/1258386828"
+ },
+ {
+  "name": "French to AS",
+  "category": "Rope manipulation",
+  "base": "Caboose",
+  "multiple": "2",
+  "level": "5",
+  "url": "https://player.vimeo.com/video/1258386829"
+ },
+ {
+  "name": "French to TS",
+  "category": "Rope manipulation",
+  "base": "Caboose",
+  "multiple": "2",
+  "level": "5",
+  "url": "https://player.vimeo.com/video/1258386827"
+ },
+ {
+  "name": "French to push-up",
+  "category": "Power",
+  "base": "Caboose",
+  "multiple": "2",
+  "level": "5",
+  "url": "https://player.vimeo.com/video/1258386787"
+ },
+ {
+  "name": "French to split",
+  "category": "Power",
+  "base": "Caboose",
+  "multiple": "2",
+  "level": "5",
+  "url": "https://player.vimeo.com/video/1258386746"
+ },
+ {
+  "name": "Backward weave",
+  "category": "Rope manipulation",
+  "base": "Weave",
+  "multiple": "1",
+  "level": "1",
+  "url": "https://player.vimeo.com/video/1258386747"
+ },
+ {
+  "name": "Crougar weave",
+  "category": "Rope manipulation",
+  "base": "Crougar weave",
+  "multiple": "1",
+  "level": "1",
+  "url": "https://player.vimeo.com/video/1258386744"
+ },
+ {
+  "name": "Backward crougar weave",
+  "category": "Rope manipulation",
+  "base": "Crougar weave",
+  "multiple": "1",
+  "level": "1",
+  "url": "https://player.vimeo.com/video/1258386745"
+ },
+ {
+  "name": "Open crougar weave double",
+  "category": "Multiple",
+  "base": "Crougar weave",
+  "multiple": "1",
+  "level": "2",
+  "url": "https://player.vimeo.com/video/1258399654"
+ },
+ {
+  "name": "Side open crougar weave triple",
+  "category": "Multiple",
+  "base": "Crougar weave",
+  "multiple": "3",
+  "level": "3",
+  "url": "https://player.vimeo.com/video/1258399656"
+ },
+ {
+  "name": "Side cross crougar weave triple",
+  "category": "Multiple",
+  "base": "Crougar weave",
+  "multiple": "3",
+  "level": "3",
+  "url": "https://player.vimeo.com/video/1258399653"
+ },
+ {
+  "name": "EB crougar weave triple",
+  "category": "Multiple",
+  "base": "Crougar weave",
+  "multiple": "3",
+  "level": "4",
+  "url": "https://player.vimeo.com/video/1258399614"
+ },
+ {
+  "name": "Open weave double",
+  "category": "Multiple",
+  "base": "Weave",
+  "multiple": "1",
+  "level": "2",
+  "url": "https://player.vimeo.com/video/1258399619"
+ },
+ {
+  "name": "Side open weave triple",
+  "category": "Multiple",
+  "base": "Weave",
+  "multiple": "3",
+  "level": "3",
+  "url": "https://player.vimeo.com/video/1258399617"
+ },
+ {
+  "name": "Side cross weave triple",
+  "category": "Multiple",
+  "base": "Weave",
+  "multiple": "3",
+  "level": "3",
+  "url": "https://player.vimeo.com/video/1258399618"
+ },
+ {
+  "name": "AS weave",
+  "category": "Rope manipulation",
+  "base": "AS weave",
+  "multiple": "1",
+  "level": "2",
+  "url": "https://player.vimeo.com/video/1258399583"
+ },
+ {
+  "name": "Backward AS weave",
+  "category": "Rope manipulation",
+  "base": "AS weave",
+  "multiple": "1",
+  "level": "2",
+  "url": "https://player.vimeo.com/video/1258399580"
+ },
+ {
+  "name": "AS weave switch cross",
+  "category": "Rope manipulation",
+  "base": "AS weave",
+  "multiple": "1-1",
+  "level": "2-3",
+  "url": "https://player.vimeo.com/video/1258399581"
+ },
+ {
+  "name": "Backward AS weave switch cross",
+  "category": "Rope manipulation",
+  "base": "AS weave",
+  "multiple": "1-1",
+  "level": "2-3",
+  "url": "https://player.vimeo.com/video/1258399582"
+ },
+ {
+  "name": "Side backward AS weave double",
+  "category": "Rope manipulation",
+  "base": "AS weave",
+  "multiple": "2",
+  "level": "3",
+  "url": "https://player.vimeo.com/video/1258399556"
+ },
+ {
+  "name": "Tummy tuck cross quad",
+  "category": "Multiple",
+  "base": "Tummy tuck",
+  "multiple": "4",
+  "level": "5",
+  "url": "https://player.vimeo.com/video/1258399554"
+ },
+ {
+  "name": "Arm wrap",
+  "category": "Rope manipulation",
+  "base": "Arm wrap",
+  "multiple": "1",
+  "level": "0.5",
+  "url": "https://player.vimeo.com/video/1258399557"
+ },
+ {
+  "name": "Backward arm wrap",
+  "category": "Rope manipulation",
+  "base": "Arm wrap",
+  "multiple": "1",
+  "level": "0.5",
+  "url": "https://player.vimeo.com/video/1258399555"
+ },
+ {
+  "name": "180",
+  "category": "Rope manipulation",
+  "base": "Spin",
+  "multiple": "1",
+  "level": "0.5",
+  "url": "https://player.vimeo.com/video/1207226412"
+ },
+ {
+  "name": "Backward 180",
+  "category": "Rope manipulation",
+  "base": "Spin",
+  "multiple": "1",
+  "level": "0.5",
+  "url": "https://player.vimeo.com/video/1258440708"
+ },
+ {
+  "name": "Texas star",
+  "category": "Rope manipulation",
+  "base": "Spin",
+  "multiple": "1",
+  "level": "0.5",
+  "url": "https://player.vimeo.com/video/1258440707"
+ },
+ {
+  "name": "Backward crossed texas star",
+  "category": "Rope manipulation",
+  "base": "Spin",
+  "multiple": "1",
+  "level": "0.5",
+  "url": "https://player.vimeo.com/video/1258440706"
+ },
+ {
+  "name": "180 triple",
+  "category": "Multiple",
+  "base": "Spin",
+  "multiple": "3",
+  "level": "2",
+  "url": "https://player.vimeo.com/video/1258440703"
+ },
+ {
+  "name": "BC",
+  "category": "Rope manipulation",
+  "base": "BC",
+  "multiple": "1",
+  "level": "1",
+  "url": "https://player.vimeo.com/video/1258481442"
+ },
+ {
+  "name": "Marley",
+  "category": "Rope manipulation",
+  "base": "Marley",
+  "multiple": "1",
+  "level": "1",
+  "url": "https://player.vimeo.com/video/1208137736"
+ },
+ {
+  "name": "Walk the dog",
+  "category": "Rope manipulation",
+  "base": "Release",
+  "multiple": "1",
+  "level": "1",
+  "url": "https://player.vimeo.com/video/1207983789"
+ },
+ {
+  "name": "Floater",
+  "category": "Rope manipulation",
+  "base": "Floater",
+  "multiple": "1",
+  "level": "1",
+  "url": "https://player.vimeo.com/video/1258440700"
+ },
+ {
+  "name": "Backward floater",
+  "category": "Rope manipulation",
+  "base": "Floater",
+  "multiple": "1",
+  "level": "1",
+  "url": "https://player.vimeo.com/video/1258440702"
+ },
+ {
+  "name": "Crougar floater",
+  "category": "Rope manipulation",
+  "base": "Floater",
+  "multiple": "1",
+  "level": "1-1",
+  "url": "https://player.vimeo.com/video/1258440701"
+ },
+ {
+  "name": "Toad floater",
+  "category": "Rope manipulation",
+  "base": "Floater",
+  "multiple": "1",
+  "level": "1-1",
+  "url": "https://player.vimeo.com/video/1258440699"
+ },
+ {
+  "name": "Crougar weave mic",
+  "category": "Rope manipulation",
+  "base": "Mic",
+  "multiple": "1",
+  "level": "1-2",
+  "url": "https://player.vimeo.com/video/1258440689"
+ },
+ {
+  "name": "Backward mic released BTB and caught leg hook",
+  "category": "Rope manipulation",
+  "base": "Mic",
+  "multiple": "1",
+  "level": "4",
+  "url": "https://player.vimeo.com/video/1258440687"
+ },
+ {
+  "name": "Inverse toad cross quad",
+  "category": "Multiple",
+  "base": "Inverse Toad",
+  "multiple": "4",
+  "level": "",
+  "url": "https://player.vimeo.com/video/1258440734"
+ },
+ {
+  "name": "EB toad wrap triple",
+  "category": "Multiple",
+  "base": "EB Toad",
+  "multiple": "3",
+  "level": "",
+  "url": "https://player.vimeo.com/video/1258423611"
+ },
+ {
+  "name": "EB TJ AS AS quad",
+  "category": "Multiple",
+  "base": "EB Toad",
+  "multiple": "4",
+  "level": "",
+  "url": "https://player.vimeo.com/video/1258423632"
+ },
+ {
+  "name": "Side inverse T toad triple",
+  "category": "Multiple",
+  "base": "Inverse T toad",
+  "multiple": "3",
+  "level": "",
+  "url": "https://player.vimeo.com/video/1258440742"
+ },
+ {
+  "name": "Elephant wrap to side swing elephant",
+  "category": "Rope manipulation",
+  "base": "Elephant",
+  "multiple": "",
+  "level": "",
+  "url": "https://player.vimeo.com/video/1258440730"
+ },
+ {
+  "name": "Spiderman",
+  "category": "",
+  "base": "",
+  "multiple": "",
+  "level": "",
+  "url": "https://player.vimeo.com/video/1258440685"
+ },
+ {
+  "name": "Side AS triple",
+  "category": "Multiple",
+  "base": "AS",
+  "multiple": "3",
+  "level": "",
+  "url": "https://player.vimeo.com/video/1258901052"
+ },
+ {
+  "name": "AS CL",
+  "category": "Rope manipulation",
+  "base": "AS",
+  "multiple": "",
+  "level": "",
+  "url": "https://player.vimeo.com/video/1258900609"
+ }
+]

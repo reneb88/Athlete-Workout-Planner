@@ -588,3 +588,14 @@ input:focus, textarea:focus, .select:focus { outline: none; border-color: var(--
   .modal-back { padding: 12px 8px; }
   .modal-body, .modal-head, .modal-foot { padding-left: 14px; padding-right: 14px; }
 }
+
+/* Several videos on one skill: the main (instructional) video is always first */
+.video-pick { flex-wrap: wrap; margin-bottom: 10px; }
+.more-videos { display: grid; gap: 8px; }
+.mv-row { display: grid; grid-template-columns: minmax(110px, 1fr) 2fr auto auto; gap: 6px; align-items: center; }
+@media (max-width: 600px) { .mv-row { grid-template-columns: 1fr auto auto; } .mv-row .mv-label { grid-column: 1 / -1; } }
+
+/* To place page */
+.place-list .place-actions { flex-wrap: wrap; gap: 6px; }
+.place-list .place-actions .select { max-width: 260px; }
+.place-list .skill-row.placed { opacity: .6; }

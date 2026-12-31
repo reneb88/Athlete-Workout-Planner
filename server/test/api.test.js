@@ -346,3 +346,28 @@ test('difficulty (stored in level) accepts stars and numbers', async () => {
   assert.equal(s.getSkill('S011').level, '4');
   assert.equal(s.getSkill('S012').level, '2');
 });
+
+test('Encycropedia videos never replace the main (first) video; new tricks wait to be placed', async () => {
+  const s = await fresh();
+  s.updateSkill('S069', { video_url: 'https://vimeo.com/111' }); // coach's own long video
+  const rows = [
+    { name: 'Walk the dog', category: 'Rope manipulation', level: '1', url: 'https://player.vimeo.com/video/222' },
+    { name: 'Brand new trick', category: 'Multiple', base: 'EB Toad', level: '4', url: 'https://player.vimeo.com/video/333' },
+  ];
+  assert.deepEqual(s.mergeEncycropedia(rows), { matched: 1, videos: 1, created: 1 });
+  const w = s.getSkill('S069');
+  assert.equal(w.video_url, 'https://vimeo.com/111');
+  assert.deepEqual(w.extra_videos, [{ label: 'Encycropedia', url: 'https://player.vimeo.com/video/222' }]);
+  const n = s.snapshot().skills.find((x) => x.name === 'Brand new trick');
+  assert.equal(n.category, 'Multiples');
+  assert.equal(n.subcategory, 'Encycropedia (to place)');
+  assert.equal(n.ijru_level, '4');
+  assert.equal(n.level, '');
+  // running again adds nothing
+  assert.deepEqual(s.mergeEncycropedia(rows), { matched: 2, videos: 0, created: 0 });
+  // extra videos survive export → import
+  const b = openDb(':memory:');
+  b.importData(await parseWorkbook(await buildWorkbook(s)), { replace: true });
+  assert.deepEqual(b.getSkill('S069').extra_videos, w.extra_videos);
+  assert.equal(b.getSkill('S069').video_url, 'https://vimeo.com/111');
+});

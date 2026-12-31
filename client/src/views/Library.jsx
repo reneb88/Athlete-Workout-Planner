@@ -105,6 +105,8 @@ export default function Library() {
                             <span className="pill">{sk.id}</span>
                             {sk.related && <span className="tag">Related: {sk.related}</span>}
                             {sk.prerequisites.length > 0 && <span className="tag">Prereq: {sk.prerequisites.join(', ')}</span>}
+                            {sk.ijru_level && <span className="tag" title="IJRU level from the Encycropedia">IJRU {sk.ijru_level}</span>}
+                            {sk.extra_videos?.length > 0 && <span className="tag">{sk.extra_videos.length + (sk.video_url ? 1 : 0)} videos</span>}
                             {sk.teaching_notes && <span className="tag">Notes</span>}
                             {sk.review_notes && <span className="tag warn">Review</span>}
                             <ReTags skill={sk} />
@@ -138,7 +140,7 @@ export default function Library() {
         <Confirm text={`Delete “${skillLabel(deleting)}” (${deleting.id}) from ${deleting.family}? It will be removed from every athlete’s workout.`}
           onConfirm={() => run(() => api.deleteSkill(deleting.id), 'Challenge deleted')} onClose={() => setDeleting(null)} />
       )}
-      {video && <VideoModal url={video.video_url} title={skillLabel(video)} onClose={() => setVideo(null)} />}
+      {video && <VideoModal url={video.video_url} more={video.extra_videos} title={skillLabel(video)} onClose={() => setVideo(null)} />}
       {famVideo && <FamilyVideo family={famVideo} onClose={() => setFamVideo(null)} />}
     </div>
   );
@@ -149,7 +151,7 @@ export function SkillEditor({ skill, onClose, onSaved }) {
   const isNew = !skill.id;
   const [f, setF] = useState({
     category: 'Manipulation', subcategory: '', family: '', name: '', target: '', level: '', sequence: '',
-    prerequisites: [], related: '', video_url: '', gif_url: '', teaching_notes: '', common_mistakes: '', review_notes: '', leads_to: '', required_elements: '', ...skill,
+    prerequisites: [], related: '', video_url: '', extra_videos: [], ijru_level: '', gif_url: '', teaching_notes: '', common_mistakes: '', review_notes: '', leads_to: '', required_elements: '', ...skill,
   });
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e?.target ? e.target.value : e }));
   const subs = [...new Set(skills.filter((s) => s.category === f.category).sort((a, b) => a.sort_order - b.sort_order).map((s) => s.subcategory).filter(Boolean))];
@@ -247,9 +249,11 @@ export function SkillEditor({ skill, onClose, onSaved }) {
         </Field>
         {!isNew && <StepControl skill={skill} family={f.family} />}
         <Field label="Related manipulation"><input value={f.related} onChange={set('related')} /></Field>
-        <Field label="Video link" hint="YouTube, Vimeo or a direct .mp4 link">
+        <Field label="IJRU level" hint="From the Encycropedia (or IJRU sheet). Separate from Difficulty."><input value={f.ijru_level} onChange={set('ijru_level')} placeholder="e.g. 3 or 2-3-1" /></Field>
+        <Field label="Main video (always first)" hint="Your instructional / long video. YouTube, Vimeo or a direct .mp4 link">
           <input type="url" inputMode="url" value={f.video_url} onChange={set('video_url')} placeholder="https://" />
         </Field>
+        <MoreVideos value={f.extra_videos} onChange={set('extra_videos')} />
         <Field label="GIF link" hint="An animated GIF of the skill (shows as a small moving preview)">
           <div className="gif-field">
             <input type="url" inputMode="url" value={f.gif_url} onChange={set('gif_url')} placeholder="https://….gif" />
@@ -322,6 +326,27 @@ export function PickOrNew({ value, options, onChange, placeholder, what, disable
       {options.map((o) => <option key={o} value={o}>{o}</option>)}
       <option value="__new">＋ New {what}…</option>
     </select>
+  );
+}
+
+/** Extra videos after the main one (Encycropedia clips, other angles). The main video always stays first. */
+function MoreVideos({ value, onChange }) {
+  const list = value || [];
+  const put = (i, k, v) => onChange(list.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
+  return (
+    <Field label="More videos" hint="Played after the main video. Use the arrows to change their order.">
+      <div className="more-videos">
+        {list.map((v, i) => (
+          <div key={i} className="mv-row">
+            <input className="mv-label" value={v.label} onChange={(e) => put(i, 'label', e.target.value)} placeholder="Label, e.g. Encycropedia" aria-label={`Label for video ${i + 2}`} />
+            <input type="url" inputMode="url" value={v.url} onChange={(e) => put(i, 'url', e.target.value)} placeholder="https://" aria-label={`Link for video ${i + 2}`} />
+            <button type="button" className="icon-btn" aria-label="Move up" disabled={i === 0} onClick={() => { const n = [...list]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; onChange(n); }}><Icon name="up" /></button>
+            <button type="button" className="icon-btn danger" aria-label="Remove video" onClick={() => onChange(list.filter((_, j) => j !== i))}><Icon name="trash" /></button>
+          </div>
+        ))}
+        <button type="button" className="btn ghost sm" onClick={() => onChange([...list, { label: '', url: '' }])}><Icon name="plus" size={16} /> Add a video</button>
+      </div>
+    </Field>
   );
 }
 
