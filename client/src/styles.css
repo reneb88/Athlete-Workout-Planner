@@ -153,6 +153,20 @@ input:focus, textarea:focus, .select:focus { outline: none; border-color: var(--
 .tag.re { background: transparent; border: 1px solid var(--line); color: var(--ink-2); font-size: 11.5px; font-weight: 600; padding: 1px 8px; }
 .re-pick { display: flex; flex-wrap: wrap; gap: 4px 24px; }
 .new-tag { margin-left: 8px; background: var(--orange); color: #fff; font-weight: 800; font-size: 11px; letter-spacing: .06em; vertical-align: middle; }
+.hero-note { margin: 4px 0; font-weight: 600; font-size: 1.05em; }
+.explore-intro { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+.explore-intro .grow { flex: 1 1 320px; }
+.explore-intro p { margin: 4px 0 0; }
+.explore-cat { margin-bottom: 20px; }
+.explore-cat > h2 { color: var(--cat); text-transform: uppercase; letter-spacing: .05em; margin: 0 0 8px; }
+.explore .vb-list li { flex-wrap: wrap; }
+.st { font-size: 12.5px; font-weight: 700; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+.st-mine { background: #dcfce7; color: #166534; }
+.st-next { background: #dbeafe; color: #1d4ed8; }
+.st-later { background: #f1f5f9; color: #475569; }
+.howto-tag { color: #1d4ed8; font-weight: 700; font-size: 12.5px; }
+.ps-scan { display: none; }
+.ps-qr { display: block; width: 14mm; height: 14mm; background: #fff; }
 .ps-new { color: #c2410c; font-size: .75em; letter-spacing: .05em; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .ps-addon { margin: 6px 0 0; font-weight: 700; color: #c2410c; }
 .history { margin-top: 18px; }
@@ -357,6 +371,17 @@ input:focus, textarea:focus, .select:focus { outline: none; border-color: var(--
 .chip { display: inline-flex; align-items: center; gap: 6px; background: var(--line-2); border-radius: 99px; padding: 4px 4px 4px 12px; font-size: 14px; }
 .chip button { border: none; background: #fff; border-radius: 50%; width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 .picker-filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.next-picker .search { width: 100%; }
+.next-results { list-style: none; margin: 6px 0 0; padding: 4px; border: 1px solid var(--line-2); border-radius: 12px; max-height: 260px; overflow: auto; }
+.next-results button { display: block; width: 100%; text-align: left; padding: 9px 10px; border: 0; background: none; border-radius: 8px; font: inherit; cursor: pointer; }
+.next-results button:hover, .next-results button:focus-visible { background: #e8f0ff; }
+.next-results .none { padding: 9px 10px; }
+.next-btn { display: inline-block; margin-top: 6px; padding: 5px 12px; border: 1px solid #bfdbfe; border-radius: 999px; background: #e8f0ff; color: #1d4ed8; font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; }
+button.tag.next { border: 0; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+[data-fam], [data-skill] { scroll-margin-top: 150px; }
+.flash { animation: flash 2s ease-out; }
+@keyframes flash { 0%, 40% { box-shadow: 0 0 0 4px #60a5fa; } 100% { box-shadow: 0 0 0 4px transparent; } }
+.ijru-tag { margin-left: 8px; background: #ede9fe; color: #5b21b6; }
 .diff-stars { margin-left: 8px; color: #f59e0b; font-size: 14px; letter-spacing: 1px; vertical-align: middle; }
 .picker-search { display: flex; gap: 8px; align-items: center; }
 .picker-search input { flex: 1; }
@@ -552,6 +577,13 @@ input:focus, textarea:focus, .select:focus { outline: none; border-color: var(--
   .ps-fam h3 { font-size: 9pt; }
   .ps-cat li { padding: 1.5px 0; gap: 6px; }
   .ps-box { width: 10px; height: 10px; border-width: 1.2px; }
+  /* Paper: a QR code replaces the tap-to-play link */
+  .print-sheet .ps-link:has(+ .ps-scan) { display: none; }
+  .print-sheet .ps-cat li:has(> .ps-scan) { position: relative; min-height: 17.5mm; padding-right: 21mm; align-content: center; break-inside: avoid; }
+  .print-sheet .ps-fam h3:has(> .ps-scan), .print-sheet .ps-note-block:has(> .ps-scan) { min-height: 17.5mm; }
+  .print-sheet .ps-scan { display: flex; flex-direction: column; align-items: center; float: right; width: 20mm; font-weight: 400; line-height: 1.1; text-align: center; }
+  .print-sheet .ps-cat li > .ps-scan { position: absolute; right: 0; top: .8mm; float: none; }
+  .print-sheet .ps-scan small { font-size: 6pt; color: #333; }
   .ps-box.on::after { font-size: 10px; top: -3px; left: 0; }
   .ps-combo, .ps-note { padding-left: 16px; }
   .print-preview { display: block; }

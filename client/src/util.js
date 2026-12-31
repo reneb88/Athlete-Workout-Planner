@@ -7,6 +7,10 @@ export const famId = (s) => String((s && s.family) || 'General').trim().toLowerC
  * Where each family "lives": the category/subcategory of its first step (normally the manipulation
  * core skill). Multiples variants of that skill appear inside the same family.
  */
+/** Skills taken out of their section wait here (same name as in server/db.js). */
+export const KEPT_FAMILY = 'Kept in main library';
+export const isKept = (s) => (s.family || '').trim().toLowerCase() === KEPT_FAMILY.toLowerCase();
+
 export function familyHomes(all) {
   const homes = new Map();
   for (const s of all) {
@@ -69,6 +73,10 @@ export function matchesSearch(skill, q) {
     skill.related, skill.teaching_notes, skill.common_mistakes, skill.level].join(' ').toLowerCase();
   return q.toLowerCase().split(/\s+/).filter(Boolean).every((t) => hay.includes(t));
 }
+
+/** What a full lesson is called. Short clips of a skill are just "video". */
+export const HOWTO = 'Instructional video';
+export const isHowTo = (s) => s?.video_kind === 'howto';
 
 export function skillLabel(s) {
   return s ? `${s.name}${s.target ? ` – ${s.target}` : ''}` : '';
@@ -137,7 +145,8 @@ export function embedUrl(url) {
       const q = new URLSearchParams({ rel: '0', playsinline: '1' });
       if (start) q.set('start', String(start));
       if (end) q.set('end', String(end));
-      if (start || end) q.set('autoplay', '1');
+      q.set('autoplay', '1');
+      q.set('mute', '1');
       return `https://www.youtube.com/embed/${id}?${q}`;
     };
     if (host === 'youtu.be') return yt(u.pathname.slice(1));
@@ -151,7 +160,8 @@ export function embedUrl(url) {
       if (v) {
         const q = new URLSearchParams({ playsinline: '1', dnt: '1' });
         if (v.hash) q.set('h', v.hash);
-        if (start || end) q.set('autoplay', '1');
+        q.set('autoplay', '1');
+        q.set('muted', '1');
         return `https://player.vimeo.com/video/${v.id}?${q}${start ? `#t=${start}s` : ''}`;
       }
     }
@@ -185,6 +195,11 @@ export const isDirectVideo = (url) => /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(url |
 /** "Leads to" stores a family name. (Older data stored "Category|Subcategory|Family"; the last part is the name.) */
 export const familyName = (ref) => (ref ? String(ref).split('|').pop().trim() : '');
 export const familyKey = (s) => famId(s);
+/** What a skill's "Next trick" is called: that trick, or the whole family it leads to. */
+export function nextLabel(s, skillById = {}) {
+  const n = skillById[s?.next_skill];
+  return n ? skillLabel(n) : familyName(s?.leads_to);
+}
 const refId = (ref) => familyName(ref).toLowerCase();
 /** "Category › Subcategory" where a family lives. */
 export const familyWhere = (ref, skills = []) => {
@@ -232,6 +247,7 @@ function youtubeId(url) {
 
 /**
  * A link to give athletes (PDFs, printouts): opens the video on its own site at the step's start time.
+ * It starts by itself, muted: browsers block a new page from playing sound on its own.
  * Vimeo uses #t=…s, YouTube uses ?t=…; the "end" time can't be carried outside the app.
  */
 export function shareUrl(url) {
@@ -239,17 +255,22 @@ export function shareUrl(url) {
   const { start, chapter } = splitVideo(url);
   const v = vimeoInfo(url);
   // Use Vimeo's player link: it works for videos set to "embed only / hide from Vimeo", where vimeo.com/… shows "page not found".
-  if (v) return `https://player.vimeo.com/video/${v.id}${v.hash ? `?h=${v.hash}` : ''}${start ? `#t=${start}s` : ''}`;
+  if (v) return `https://player.vimeo.com/video/${v.id}?${v.hash ? `h=${v.hash}&` : ''}autoplay=1&muted=1${start ? `#t=${start}s` : ''}`;
   const yt = youtubeId(url);
   if (yt) return `https://youtu.be/${yt}${start ? `?t=${start}` : ''}`;
   const { base } = splitVideo(url);
   return start ? `${base}#t=${start}` : base;
 }
 
-/** The one video a whole family shares (if its steps all use the same video), as a share link from the start. */
+/**
+ * A family's instructional video: the lesson on its first step, or else one long video that all its steps share.
+ * Blank when there is none (the button is then left out). Lessons on later steps stay with those steps.
+ */
 export function familyVideoUrl(familySteps) {
+  const base = familySteps[0];
+  if (isHowTo(base) && base.video_url) return base.video_url;
   const bases = [...new Set(familySteps.map((s) => splitVideo(s.video_url).base).filter(Boolean))];
-  return bases.length === 1 && familySteps.filter((s) => s.video_url).length > 1 ? shareUrl(bases[0]) : '';
+  return bases.length === 1 && familySteps.filter((s) => s.video_url).length > 1 ? bases[0] : '';
 }
 
 /** 'videos' (video board) or 'checklist' for an athlete: their own setting, else automatic by age. */
@@ -336,6 +357,6 @@ export function groupByType(notes, skillById, homes) {
 /** Difficulty 1–5 (stored in the skill's "level"); null when not rated. */
 export const difficulty = (s) => { const n = parseInt(s?.level, 10); return n >= 1 && n <= 5 ? n : null; };
 export const stars = (n) => (n ? '★'.repeat(n) : '');
-/** Shared difficulty filter: 'any' | 'none' | '1'…'5' */
-export const diffMatch = (s, f) => (f === 'any' || !f ? true : f === 'none' ? difficulty(s) === null : difficulty(s) === Number(f));
+/** Shared filter, by difficulty ('any' | 'none' | '1'…'5') or by competition level ('ijru:2', 'ijru:none') */
+export const diffMatch = (s, f) => (String(f).startsWith('ijru:') ? (s.ijru_level || 'none') === f.slice(5) : f === 'any' || !f ? true : f === 'none' ? difficulty(s) === null : difficulty(s) === Number(f));
 export const DIFF_OPTIONS = [['any', 'Any difficulty'], ['1', '★ 1'], ['2', '★★ 2'], ['3', '★★★ 3'], ['4', '★★★★ 4'], ['5', '★★★★★ 5'], ['none', 'Not rated']];

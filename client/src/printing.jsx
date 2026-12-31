@@ -1,5 +1,6 @@
+import { create } from 'qrcode';
 import { useApp } from './components.jsx';
-import { noteVideos, moveText, athleteView, fmtDay, newSincePrint, prereqText, buildTree, buildsOnMap, familyKey, familyName, familySkills, familyVideoUrl, isVariant, shareUrl, skillLabel } from './util.js';
+import { HOWTO, isHowTo, nextLabel, noteVideos, moveText, athleteView, fmtDay, newSincePrint, prereqText, buildTree, buildsOnMap, familyKey, familyName, familySkills, familyVideoUrl, isVariant, shareUrl, skillLabel } from './util.js';
 
 /** Turn a saved workout into everything a checklist needs. */
 export function sheetData(athlete, w, ctx) {
@@ -23,8 +24,28 @@ export function applyOptions(d, { hideDone = false, onlyNew = false } = {}) {
   return out;
 }
 
+/** QR code for a video link: hidden on screen (tap the link instead), shown on paper. */
+export function Qr({ url }) {
+  let d = '';
+  let n = 0;
+  try {
+    const { modules } = create(url, { errorCorrectionLevel: 'L' });
+    n = modules.size;
+    for (let r = 0; r < n; r += 1) for (let c = 0; c < n; c += 1) if (modules.get(r, c)) d += `M${c} ${r}h1v1h-1z`;
+  } catch { return null; }
+  return <svg className="ps-qr" viewBox={`-2 -2 ${n + 4} ${n + 4}`} shapeRendering="crispEdges" role="img" aria-label="QR code for the video"><path d={d} fill="#000" /></svg>;
+}
+
+/** A video on a sheet: a play link on screen, a QR code on paper. */
+function SheetVideo({ url, label = 'video', qr = true }) {
+  return <>
+    <a className="ps-link" href={url} target="_blank" rel="noreferrer">▶ {label}</a>
+    {qr && <span className="ps-scan"><Qr url={url} /><small>{label}</small></span>}
+  </>;
+}
+
 /** Branded checklist sheet. Hidden on screen unless inside .print-preview; always shown when printing. */
-export function PrintSheet({ data, skillById, showNotes = false, poster = false, hideCategories = false, videoBoard = data.videoBoard }) {
+export function PrintSheet({ data, skillById, showNotes = false, poster = false, qr = true, hideCategories = false, videoBoard = data.videoBoard }) {
   const { athlete, skills, combos, done, comboByCheckpoint } = data;
   const { comboById = {} } = useApp() || {};
   const buildsOn = buildsOnMap(Object.values(skillById));
@@ -44,17 +65,17 @@ export function PrintSheet({ data, skillById, showNotes = false, poster = false,
             <div key={f.key} className="ps-fam">
               <h3>{f.name} <small>{s.name}</small>
                 {buildsOn[familyKey(f.skills[0])] && <small className="ps-builds"> · builds on {buildsOn[familyKey(f.skills[0])].join(', ')}</small>}
-                {(() => { const u = familyVideoUrl(familySkills(Object.values(skillById), f.name)); return u && <a className="ps-link" href={u} target="_blank" rel="noreferrer">▶ whole family video</a>; })()}</h3>
+                {(() => { const u = familyVideoUrl(familySkills(Object.values(skillById), f.name)); return u && <SheetVideo url={shareUrl(u)} label={HOWTO.toLowerCase()} qr={qr} />; })()}</h3>
               <ul>
                 {f.skills.map((sk) => (
                   <li key={sk.id}>
                     <span className={`ps-box ${done.has(`skill:${sk.id}`) ? 'on' : ''}`} />
                     <span>{skillLabel(sk)}{isVariant(sk, f) && <small className="ps-variant"> ({sk.subcategory || sk.category})</small>}{data.fresh?.has(`skill:${sk.id}`) && !data.onlyNew && <b className="ps-new"> NEW</b>}</span>
-                    {sk.video_url && <a className="ps-link" href={shareUrl(sk.video_url)} target="_blank" rel="noreferrer">▶ video</a>}
+                    {sk.video_url && sk.video_url !== familyVideoUrl(familySkills(Object.values(skillById), f.name)) && <SheetVideo url={shareUrl(sk.video_url)} label={isHowTo(sk) ? HOWTO.toLowerCase() : 'video'} qr={qr} />}
                     {showNotes && sk.teaching_notes && <em className="ps-note">{sk.teaching_notes}</em>}
                     {prereqText(sk, skillById) && <em className="ps-note">Before this: {prereqText(sk, skillById)}</em>}
-                    {sk.leads_to && <em className="ps-note">→ Next skill: {familyName(sk.leads_to)}</em>}
-                    {comboByCheckpoint[sk.id]?.map((cb) => <em key={cb.id} className="ps-combo">⚡ Can you do this? Try this {cb.kind}: {cb.name}{cb.video_url && <a className="ps-link" href={shareUrl(cb.video_url)} target="_blank" rel="noreferrer">▶ video</a>}</em>)}
+                    {sk.leads_to && <em className="ps-note">→ Next: {nextLabel(sk, skillById)}</em>}
+                    {comboByCheckpoint[sk.id]?.map((cb) => <em key={cb.id} className="ps-combo">⚡ Can you do this? Try this {cb.kind}: {cb.name}{cb.video_url && <SheetVideo url={shareUrl(cb.video_url)} qr={false} />}</em>)}
                   </li>
                 ))}
               </ul>
@@ -70,7 +91,7 @@ export function PrintSheet({ data, skillById, showNotes = false, poster = false,
               <li key={c.id}><span className={`ps-box ${done.has(`combo:${c.id}`) ? 'on' : ''}`} /><span>{c.name} <small>({c.kind}{c.checkpoints.length || c.after_combos?.length ? ` · after ${[
                 ...c.checkpoints.map((id) => skillById[id]?.name || id),
                 ...(c.after_combos || []).map((id) => combos.find((x) => x.id === id)?.name || id)].join(', ')}` : ''})</small></span>
-                {c.video_url && <a className="ps-link" href={shareUrl(c.video_url)} target="_blank" rel="noreferrer">▶ video</a>}
+                {c.video_url && <SheetVideo url={shareUrl(c.video_url)} qr={qr} />}
                 {showNotes && c.notes && <em className="ps-note">{c.notes}</em>}</li>
             ))}
           </ul>
@@ -88,7 +109,7 @@ export function PrintSheet({ data, skillById, showNotes = false, poster = false,
                   const lines = String(n.notes || '').split('\n').map((x) => x.trim()).filter(Boolean);
                   return (
                     <div key={n.id} className="ps-note-block">
-                      <b>{n.title}</b>{noteVideos(n, skillById, comboById).map((v, vi) => <a key={vi} className="ps-link" href={shareUrl(v.url)} target="_blank" rel="noreferrer">▶ {v.label.toLowerCase()}</a>)}
+                      <b>{n.title}</b>{noteVideos(n, skillById, comboById).map((v, vi) => <SheetVideo key={vi} url={shareUrl(v.url)} label={v.label.toLowerCase()} qr={qr} />)}
                       {k === 'skill' ? <p>{n.notes}</p> : <ol>{lines.map((l, i) => <li key={i}>{moveText(l, skillById, comboById)}</li>)}</ol>}
                     </div>
                   );

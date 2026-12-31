@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { DiffSelect, DiffStars, Check, Confirm, Disclosure, Empty, Field, GifThumb, Icon, Modal, ReTags, SearchBox, Seg, SortableList, useApp, useOpenSet } from '../components.jsx';
-import { diffMatch, CATEGORIES, buildTree, buildsOnMap, familyHomes, familyKey, familyName, familySkills, familyWhere, homeOf, isVariant, idsOfCat, idsOfFamily, idsOfSub, matchesSearch, skillLabel } from '../util.js';
+import { nextLabel, diffMatch, CATEGORIES, buildTree, buildsOnMap, familyHomes, familyKey, familyName, familySkills, familyWhere, homeOf, isVariant, idsOfCat, idsOfFamily, idsOfSub, matchesSearch, skillLabel } from '../util.js';
 import { go } from '../App.jsx';
 import { SkillEditor } from './Library.jsx';
 import { duplicateSkill } from '../duplicate.js';
@@ -309,7 +309,7 @@ export default function Designer({ initialAthlete }) {
                                     <div className="skill-main">
                                       <div className="skill-name">{sk.name}{sk.target && <span className="target">{sk.target}</span>}<DiffStars skill={sk} />{isVariant(sk, f) && <span className="tag variant">{sk.category} · {sk.subcategory}</span>}</div>
                                       {(sk.leads_to || sk.required_elements) && <div className="skill-meta">
-                                        {sk.leads_to && <span className="tag next">→ Leads to {familyName(sk.leads_to)}</span>}<ReTags skill={sk} /></div>}
+                                        {sk.leads_to && <span className="tag next">→ Next: {nextLabel(sk, skillById)}</span>}<ReTags skill={sk} /></div>}
                                       {checkpointMap[sk.id] && (
                                         <div className="skill-meta">{checkpointMap[sk.id].map((cb) => <span key={cb.id} className="tag combo"><Icon name="bolt" size={14} /> {cb.name}</span>)}</div>
                                       )}

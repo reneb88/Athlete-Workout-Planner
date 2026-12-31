@@ -1,13 +1,14 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api.js';
-import { DiffSelect, DiffStars, Check, Confirm, Disclosure, Empty, FamilySelect, Field, GifThumb, Icon, Modal, ReTags, SearchBox, Seg, SortableList, VideoModal, useApp, useOpenSet } from '../components.jsx';
+import { showLinked, InstructionalVideo, DiffSelect, DiffStars, Check, Confirm, Disclosure, Empty, Field, GifThumb, Icon, Modal, ReTags, SearchBox, Seg, SortableList, VideoModal, useApp, useOpenSet } from '../components.jsx';
 import SkillPicker from '../SkillPicker.jsx';
+import NextPicker from '../NextPicker.jsx';
 import FamilyVideo from '../FamilyVideo.jsx';
 import { duplicateSkill } from '../duplicate.js';
-import { diffMatch, CATEGORIES, REQUIRED_ELEMENTS, reList, buildTree, buildsOnMap, familyHomes, familyKey, familyName, familySkills, homeOf, isVariant, matchesSearch, skillLabel } from '../util.js';
+import { isKept, nextLabel, diffMatch, CATEGORIES, REQUIRED_ELEMENTS, reList, buildTree, buildsOnMap, familyHomes, familyKey, familyName, familySkills, homeOf, isVariant, matchesSearch, skillLabel } from '../util.js';
 
 export default function Library() {
-  const { skills, combos, run } = useApp();
+  const { skills, combos, run, skillById } = useApp();
   const [q, setQ] = useState('');
   const [cat, setCat] = useState('all');
   const [flag, setFlag] = useState('all');
@@ -16,6 +17,8 @@ export default function Library() {
   const [deleting, setDeleting] = useState(null);
   const [video, setVideo] = useState(null);
   const [famVideo, setFamVideo] = useState(null);
+  const [famPlay, setFamPlay] = useState(null);
+  const [flat, setFlat] = useState(false); // one long A–Z list instead of sections
   const tree = useOpenSet(['c:Manipulation']);
   const buildsOn = useMemo(() => buildsOnMap(skills), [skills]);
 
@@ -31,10 +34,22 @@ export default function Library() {
     (flag === 'all' || (flag === 'review' && s.review_notes) || (flag === 'video' && s.video_url) ||
       (flag === 'novideo' && !s.video_url) || (flag === 'combo' && comboBySkill[s.id]) || (flag === 're-any' && reList(s).length) || (flag.startsWith('re:') && reList(s).includes(flag.slice(3))))), [skills, homes, cat, q, flag, comboBySkill, diff]);
   const nodes = useMemo(() => buildTree(filtered, skills).filter((c) => c.subs.length), [filtered, skills]);
+  const az = useMemo(() => [...filtered].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })), [filtered]);
   const searching = q.trim() || flag !== 'all' || diff !== 'any';
   const isOpen = (k) => searching || tree.isOpen(k);
 
   const allKeys = nodes.flatMap((c) => [c.key, ...c.subs.flatMap((s) => [s.key, ...s.families.map((f) => f.key)])]);
+
+  // Follow a "Next" link: clear the filters, open that family and show it.
+  const [jump, setJump] = useState(null);
+  const goNext = (sk) => { setQ(''); setCat('all'); setFlag('all'); setDiff('any'); setJump({ fam: familyName(sk.leads_to).toLowerCase(), id: sk.next_skill }); };
+  useEffect(() => {
+    if (!jump || searching || cat !== 'all') return;
+    for (const c of nodes) for (const s of c.subs) for (const f of s.families) if (f.name.toLowerCase() === jump.fam) tree.setMany([c.key, s.key, f.key], true);
+    setTimeout(() => showLinked(jump), 60);
+    setJump(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jump, searching, cat, nodes]);
 
   async function move(family, idx, dir) {
     const ids = family.skills.map((s) => s.id);
@@ -69,7 +84,8 @@ export default function Library() {
             {REQUIRED_ELEMENTS.map((r) => <option key={r} value={`re:${r}`}>Required: {r}</option>)}
           </optgroup>
         </select>
-        {!searching && (
+        <Seg value={flat ? 'list' : 'sections'} onChange={(v) => setFlat(v === 'list')} options={[{ value: 'sections', label: 'Sections' }, { value: 'list', label: 'A–Z list' }]} />
+        {!searching && !flat && (
           <div className="btn-group">
             <button className="btn ghost sm" onClick={() => tree.setMany(allKeys, true)}>Expand all</button>
             <button className="btn ghost sm" onClick={() => tree.setOpen(new Set())}>Collapse all</button>
@@ -79,7 +95,27 @@ export default function Library() {
 
       {nodes.length === 0 && <Empty title="No challenges match">Try a different search or filter.</Empty>}
 
-      {nodes.map((c) => (
+      {flat && az.length > 0 && (
+        <ul className="skill-list card">
+          {az.map((sk) => (
+            <li key={sk.id} data-skill={sk.id} className="skill-row">
+              <div className="skill-main" onClick={() => setEditing(sk)}>
+                <div className="skill-name">{sk.name}{sk.target && <span className="target">{sk.target}</span>}<DiffStars skill={sk} /></div>
+                <div className="skill-meta">
+                  <span className="tag">{isKept(sk) ? `${sk.category} · not in a section` : `${sk.category} · ${sk.family}`}</span>
+                </div>
+              </div>
+              <div className="row-actions">
+                {sk.video_url && <button className="icon-btn accent" aria-label={`Play video of ${sk.name}`} onClick={() => setVideo(sk)}><Icon name="play" /></button>}
+                <button className="icon-btn" aria-label={`Edit ${sk.name}`} onClick={() => setEditing(sk)}><Icon name="edit" /></button>
+                <button className="icon-btn danger" aria-label={`Delete ${sk.name}`} onClick={() => setDeleting(sk)}><Icon name="trash" /></button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {!flat && nodes.map((c) => (
         <Disclosure key={c.key} level={0} open={isOpen(c.key)} onToggle={() => tree.toggle(c.key)}
           className={`cat-${c.name.toLowerCase()}`}
           header={<><h2>{c.name}</h2><span className="count">{c.subs.reduce((n, s) => n + s.families.reduce((m, f) => m + f.skills.length, 0), 0)}</span></>}>
@@ -87,16 +123,18 @@ export default function Library() {
             <Disclosure key={s.key} level={1} open={isOpen(s.key)} onToggle={() => tree.toggle(s.key)}
               header={<><h3>{s.name}</h3><span className="count">{s.families.reduce((m, f) => m + f.skills.length, 0)}</span></>}>
               {s.families.map((f) => (
-                <Disclosure key={f.key} level={2} open={isOpen(f.key)} onToggle={() => tree.toggle(f.key)}
+                <Disclosure key={f.key} level={2} fam={f.name} open={isOpen(f.key)} onToggle={() => tree.toggle(f.key)}
                   header={<><h4>{f.name}</h4>{buildsOn[familyKey(f.skills[0])] && <span className="tag back">Builds on {buildsOn[familyKey(f.skills[0])].join(', ')}</span>}<span className="count">{f.skills.length}</span>
-                    <button className="btn ghost sm push" onClick={(e) => { e.stopPropagation(); setFamVideo(f); }}>
-                      <Icon name="play" size={16} /> Family video</button>
+                    <span className="push" />
+                    <InstructionalVideo steps={familySkills(skills, f.name)} name={f.name} onPlay={setFamPlay} />
+                    <button className="icon-btn sm" title="Set video times: use one long video for several steps" aria-label={`Set video times for ${f.name}`} onClick={(e) => { e.stopPropagation(); setFamVideo(f); }}>
+                      <Icon name="edit" size={16} /></button>
                     <button className="btn ghost sm" onClick={(e) => { e.stopPropagation(); setEditing({ category: c.name, subcategory: s.name, family: f.name }); }}>
                       <Icon name="plus" size={18} /> Add step</button></>}>
                   <SortableList className="skill-list" items={f.skills} enabled={!searching}
                     onReorder={(ids) => run(() => api.reorderSkills(ids), `${f.name}: new order saved`)}
                     renderItem={(sk, i, { rowProps, grip }) => (
-                      <li key={sk.id} {...rowProps} className={`skill-row ${rowProps.className || ''}`}>
+                      <li key={sk.id} data-skill={sk.id} {...rowProps} className={`skill-row ${rowProps.className || ''}`}>
                         {grip}
                         <span className="seq">{i + 1}</span>
                         <div className="skill-main" onClick={() => setEditing(sk)}>
@@ -105,12 +143,11 @@ export default function Library() {
                             <span className="pill">{sk.id}</span>
                             {sk.related && <span className="tag">Related: {sk.related}</span>}
                             {sk.prerequisites.length > 0 && <span className="tag">Prereq: {sk.prerequisites.join(', ')}</span>}
-                            {sk.ijru_level && <span className="tag" title="IJRU level from the Encycropedia">IJRU {sk.ijru_level}</span>}
                             {sk.extra_videos?.length > 0 && <span className="tag">{sk.extra_videos.length + (sk.video_url ? 1 : 0)} videos</span>}
                             {sk.teaching_notes && <span className="tag">Notes</span>}
                             {sk.review_notes && <span className="tag warn">Review</span>}
                             <ReTags skill={sk} />
-                            {sk.leads_to && <span className="tag next">→ Leads to {familyName(sk.leads_to)}</span>}
+                            {sk.leads_to && <button type="button" className="tag next" onClick={(e) => { e.stopPropagation(); goNext(sk); }}>→ Next: {nextLabel(sk, skillById)}</button>}
                             {comboBySkill[sk.id]?.map((cb) => <span key={cb.id} className="tag combo"><Icon name="bolt" size={14} /> {cb.name}</span>)}
                           </div>
                         </div>
@@ -137,10 +174,13 @@ export default function Library() {
 
       {editing && <SkillEditor skill={editing} onClose={() => setEditing(null)} />}
       {deleting && (
-        <Confirm text={`Delete “${skillLabel(deleting)}” (${deleting.id}) from ${deleting.family}? It will be removed from every athlete’s workout.`}
-          onConfirm={() => run(() => api.deleteSkill(deleting.id), 'Challenge deleted')} onClose={() => setDeleting(null)} />
+        <Confirm text={isKept(deleting)
+          ? `Delete “${skillLabel(deleting)}” (${deleting.id}) for good? This also removes its video link and can’t be undone.`
+          : `Take “${skillLabel(deleting)}” (${deleting.id}) out of ${deleting.family}? It comes off every athlete’s workout, but the skill and its video stay in the main library under “Kept in main library”.`}
+          onConfirm={() => run(() => api.deleteSkill(deleting.id), isKept(deleting) ? 'Deleted for good' : 'Kept in the main library')} onClose={() => setDeleting(null)} />
       )}
       {video && <VideoModal url={video.video_url} more={video.extra_videos} title={skillLabel(video)} onClose={() => setVideo(null)} />}
+      {famPlay && <VideoModal url={famPlay.url} title={famPlay.title} onClose={() => setFamPlay(null)} />}
       {famVideo && <FamilyVideo family={famVideo} onClose={() => setFamVideo(null)} />}
     </div>
   );
@@ -151,7 +191,7 @@ export function SkillEditor({ skill, onClose, onSaved }) {
   const isNew = !skill.id;
   const [f, setF] = useState({
     category: 'Manipulation', subcategory: '', family: '', name: '', target: '', level: '', sequence: '',
-    prerequisites: [], related: '', video_url: '', extra_videos: [], ijru_level: '', gif_url: '', teaching_notes: '', common_mistakes: '', review_notes: '', leads_to: '', required_elements: '', ...skill,
+    prerequisites: [], related: '', video_url: '', video_kind: '', extra_videos: [], ijru_level: '', gif_url: '', teaching_notes: '', common_mistakes: '', review_notes: '', leads_to: '', next_skill: '', required_elements: '', ...skill,
   });
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e?.target ? e.target.value : e }));
   const subs = [...new Set(skills.filter((s) => s.category === f.category).sort((a, b) => a.sort_order - b.sort_order).map((s) => s.subcategory).filter(Boolean))];
@@ -247,11 +287,17 @@ export function SkillEditor({ skill, onClose, onSaved }) {
             {f.level && !['1', '2', '3', '4', '5'].includes(String(f.level)) && <option value={f.level}>{f.level}</option>}
           </select>
         </Field>
+        <Field label="IJRU level" hint="For competition. Leave blank if it has none."><input value={f.ijru_level} onChange={set('ijru_level')} inputMode="decimal" placeholder="e.g. 0.5 or 3" /></Field>
         {!isNew && <StepControl skill={skill} family={f.family} />}
         <Field label="Related manipulation"><input value={f.related} onChange={set('related')} /></Field>
-        <Field label="IJRU level" hint="From the Encycropedia (or IJRU sheet). Separate from Difficulty."><input value={f.ijru_level} onChange={set('ijru_level')} placeholder="e.g. 3 or 2-3-1" /></Field>
         <Field label="Main video (always first)" hint="Your instructional / long video. YouTube, Vimeo or a direct .mp4 link">
           <input type="url" inputMode="url" value={f.video_url} onChange={set('video_url')} placeholder="https://" />
+        </Field>
+        <Field label="What the video shows">
+          <select className="select" value={f.video_kind || ''} onChange={set('video_kind')}>
+            <option value="">A clip of the skill</option>
+            <option value="howto">Instructional video (full lesson)</option>
+          </select>
         </Field>
         <MoreVideos value={f.extra_videos} onChange={set('extra_videos')} />
         <Field label="GIF link" hint="An animated GIF of the skill (shows as a small moving preview)">
@@ -279,15 +325,15 @@ export function SkillEditor({ skill, onClose, onSaved }) {
           })}
         </div>
       </Field>
-      <Field label="Leads to (next skill family)" hint="For “Try …” steps: when this step is assigned, the coach is offered this family’s whole progression.">
-        <FamilySelect value={f.leads_to} onChange={set('leads_to')} skills={skills} exclude={f.family} />
+      <Field group label="Next trick" hint="A link to what comes after this step: one trick, or a whole family. Athletes see it as a button.">
+        <NextPicker family={f.leads_to} skillId={f.next_skill} own={f.family} onChange={(v) => setF((x) => ({ ...x, ...v }))} />
       </Field>
       <div className="form-grid two">
         <Field label="Teaching notes / cues"><textarea rows={4} value={f.teaching_notes} onChange={set('teaching_notes')} /></Field>
         <Field label="Common mistakes"><textarea rows={4} value={f.common_mistakes} onChange={set('common_mistakes')} /></Field>
       </div>
       <Field label="Review notes (coach only)"><input value={f.review_notes} onChange={set('review_notes')} /></Field>
-      <Field group label="Leads to combos & routines" hint="When this trick is assigned, these are suggested: “Can you do this? Try this combo!” (Same as the readiness checkpoints in the Combo Library.)">
+      <Field group label="Combos & routines to try" hint="When this trick is assigned, these are suggested: “Can you do this? Try this combo!” (Same as the readiness checkpoints in the Combo Library.)">
         <div className="chips">
           {comboIds.map((id) => {
             const c = combos.find((x) => x.id === id);

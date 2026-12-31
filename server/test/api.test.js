@@ -65,7 +65,17 @@ test('skill CRUD, reorder and new IDs', async () => {
   assert.equal(s.getSkill('S241').sequence, 1);
   s.updateSkill('S241', { video_url: 'https://youtu.be/x' });
   assert.equal(s.getSkill('S241').video_url, 'https://youtu.be/x');
+  // Deleting from a section keeps the skill and its video in the main library…
+  s.saveWorkout('A05', { skill_ids: ['S241'], combo_ids: [] });
   assert.ok(s.deleteSkill('S241'));
+  assert.equal(s.getSkill('S241').family, 'Kept in main library');
+  assert.equal(s.getSkill('S241').category, 'Power');
+  assert.equal(s.getSkill('S241').video_url, 'https://youtu.be/x');
+  assert.ok(!s.snapshot().skillUse.S241);
+  // …and deleting it from there removes it for good.
+  assert.ok(s.deleteSkill('S241'));
+  assert.ok(!s.getSkill('S241'));
+  assert.equal(s.deleteSkill('S241'), false);
 });
 
 test('export → import round-trip keeps everything', async () => {
@@ -234,6 +244,44 @@ test('video board settings and per-athlete view style', async () => {
   assert.equal(s.getAthlete('A01').view_style, 'videos');
   s.updateAthlete('A01', { view_style: 'nonsense' });
   assert.equal(s.getAthlete('A01').view_style, '');
+});
+
+test('a video can be marked as a how-to lesson, and other edits keep the mark', async () => {
+  const s = await fresh();
+  assert.equal(s.getSkill('S209').video_kind, '');
+  s.updateSkill('S209', { video_kind: 'howto', video_url: 'https://vimeo.com/166971662' });
+  assert.equal(s.getSkill('S209').video_kind, 'howto');
+  s.updateSkill('S210', { video_kind: 'nonsense' });
+  assert.equal(s.getSkill('S210').video_kind, '');
+  s.updateSkill('S209', { name: 'EB' });
+  assert.equal(s.getSkill('S209').video_kind, 'howto');
+});
+
+test('IJRU levels are stored apart from difficulty and tidied up', async () => {
+  const s = await fresh();
+  s.updateSkill('S209', { level: '1', ijru_level: 'Level 0.5', ijru_source: 'Encycropedia' });
+  let k = s.getSkill('S209');
+  assert.deepEqual([k.level, k.ijru_level, k.ijru_source], ['1', '0.5', 'Encycropedia']);
+  s.updateSkill('S209', { ijru_level: 0 });
+  assert.equal(s.getSkill('S209').ijru_level, '0');
+  s.updateSkill('S209', { ijru_level: '' });
+  k = s.getSkill('S209');
+  assert.deepEqual([k.level, k.ijru_level], ['1', '']);
+});
+
+test('the next trick can be one skill, or a whole family', async () => {
+  const s = await fresh();
+  s.updateSkill('S075', { next_skill: 'S079' });
+  let k = s.getSkill('S075');
+  assert.deepEqual([k.next_skill, k.leads_to], ['S079', s.getSkill('S079').family]);
+  s.updateSkill('S075', { leads_to: 'Toad' }); // changed to another family on its own
+  k = s.getSkill('S075');
+  assert.deepEqual([k.next_skill, k.leads_to], ['', 'Toad']);
+  s.updateSkill('S075', { next_skill: 'S079' });
+  s.deleteSkill('S079');
+  assert.equal(s.getSkill('S075').next_skill, '');
+  s.updateSkill('S075', { next_skill: '', leads_to: '' });
+  assert.equal(s.getSkill('S075').leads_to, '');
 });
 
 test('GIF links are stored and survive a videos-only import', async () => {

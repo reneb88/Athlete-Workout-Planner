@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { embedUrl, familyName, familyOptions, formatTime, isDirectVideo, isVimeo, shareUrl, splitVideo } from './util.js';
+import { HOWTO, familyVideoUrl, embedUrl, familyName, familyOptions, formatTime, isDirectVideo, isVimeo, shareUrl, splitVideo } from './util.js';
 
 export const AppCtx = createContext(null);
 export const useApp = () => useContext(AppCtx);
@@ -66,7 +66,7 @@ export function Modal({ title, onClose, children, footer, wide }) {
   );
 }
 
-export function VideoModal({ url: mainUrl, more, title, onClose }) {
+export function VideoModal({ url: mainUrl, more, title, note, onClose }) {
   // The first video is the skill's own (instructional / long) video; `more` are extra clips after it.
   const list = [{ label: 'Main video', url: mainUrl }, ...(more || [])].filter((v) => v.url);
   const [pick, setPick] = useState(0);
@@ -80,23 +80,33 @@ export function VideoModal({ url: mainUrl, more, title, onClose }) {
           {list.map((v, i) => <button key={i} className={`btn sm ${i === pick ? 'primary' : 'ghost'}`} onClick={() => setPick(i)}>{i + 1}. {v.label || `Video ${i + 1}`}</button>)}
         </div>
       )}
+      {note && <p className="banner warn">{note}</p>}
       {(start || end) && <p className="muted small">Plays {formatTime(start || 0)}{end ? `–${formatTime(end)}` : ' onwards'}</p>}
       {chapter && !start && (
         <p className="banner warn small">This is a Vimeo <b>chapter</b> link — the player inside the app can’t jump to chapters, so it starts at 0:00.
-          Give this step a start time instead (Library → Family video, or a link ending in #t=1m30s).</p>
+          Give this step a start time instead (Library → Set video times, or a link ending in #t=1m30s).</p>
       )}
       {src ? (
         isDirectVideo(src)
-          ? <video className="video-frame" src={src} controls autoPlay playsInline />
+          ? <video className="video-frame" src={src} controls autoPlay muted playsInline />
           : isVimeo(url)
             ? <VimeoClip key={src} src={src} start={start} end={end} title={title} />
             : <iframe className="video-frame" src={src} title={title} allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowFullScreen />
       ) : (
         <p className="muted">This link can’t be played inside the app.</p>
       )}
+      {src && <p className="muted small">Videos start with the sound off. Tap the speaker on the video to hear it.</p>}
       <p><a className="btn ghost" href={shareUrl(url)} target="_blank" rel="noreferrer"><Icon name="link" /> Open video in new tab</a></p>
     </Modal>
   );
+}
+
+/** Plays a family's instructional video. Left out completely when the family has none. */
+export function InstructionalVideo({ steps, name, onPlay, className = 'btn primary sm' }) {
+  const url = familyVideoUrl(steps);
+  if (!url) return null;
+  return <button className={className} onClick={(e) => { e.stopPropagation(); onPlay({ url, title: `${name} – ${HOWTO.toLowerCase()}` }); }}>
+    <Icon name="play" size={16} /> {HOWTO}</button>;
 }
 
 /** Vimeo player that starts at `start` and pauses at `end` (Vimeo links can't stop on their own). */
@@ -151,9 +161,19 @@ export function Seg({ options, value, onChange }) {
   );
 }
 
-export function Disclosure({ open, onToggle, header, children, level = 0, className = '' }) {
+/** Scroll to a family (or one of its skills) after following a "Next" link, and highlight it briefly. */
+export function showLinked({ fam, id }) {
+  const box = [...document.querySelectorAll('[data-fam]')].find((x) => x.dataset.fam === fam);
+  const el = (id && box?.querySelector(`[data-skill="${CSS.escape(id)}"]`)) || box;
+  if (!el) return;
+  el.scrollIntoView({ behavior: 'smooth', block: id && el !== box ? 'center' : 'start' });
+  el.classList.add('flash');
+  setTimeout(() => el.classList.remove('flash'), 2000);
+}
+
+export function Disclosure({ open, onToggle, header, children, level = 0, className = '', fam }) {
   return (
-    <div className={`disc lvl${level} ${open ? 'open' : ''} ${className}`}>
+    <div data-fam={fam?.toLowerCase()} className={`disc lvl${level} ${open ? 'open' : ''} ${className}`}>
       <div className="disc-head" onClick={onToggle} role="button" tabIndex={0}
         onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onToggle())}>
         <span className="chev"><Icon name="chevron" /></span>
@@ -316,17 +336,23 @@ export function GifThumb({ url, title = '', size = 48 }) {
   );
 }
 
-/** Difficulty filter dropdown. */
+/** Filter dropdown: by difficulty, or by IJRU competition level. */
 export function DiffSelect({ value, onChange }) {
-  const opts = [['any', 'Any difficulty'], ['1', '★ 1'], ['2', '★★ 2'], ['3', '★★★ 3'], ['4', '★★★★ 4'], ['5', '★★★★★ 5'], ['none', 'Not rated']];
+  const { skills } = useApp();
+  const levels = [...new Set(skills.map((s) => s.ijru_level).filter(Boolean))].sort((a, b) => a - b);
+  const opts = [['1', '★ 1'], ['2', '★★ 2'], ['3', '★★★ 3'], ['4', '★★★★ 4'], ['5', '★★★★★ 5'], ['none', 'Not rated']];
   return (
-    <select className="select" value={value} onChange={(e) => onChange(e.target.value)} aria-label="Difficulty">
-      {opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+    <select className="select" value={value} onChange={(e) => onChange(e.target.value)} aria-label="Difficulty or IJRU level">
+      <option value="any">Any level</option>
+      <optgroup label="Difficulty">{opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</optgroup>
+      <optgroup label="IJRU level">{levels.map((l) => <option key={l} value={`ijru:${l}`}>IJRU {l}</option>)}<option value="ijru:none">No IJRU level</option></optgroup>
     </select>
   );
 }
 export function DiffStars({ skill }) {
   const n = parseInt(skill?.level, 10);
-  if (!(n >= 1 && n <= 5)) return null;
-  return <span className="diff-stars" title={`Difficulty ${n} of 5`}>{'★'.repeat(n)}</span>;
+  return <>
+    {n >= 1 && n <= 5 && <span className="diff-stars" title={`Difficulty ${n} of 5`}>{'★'.repeat(n)}</span>}
+    {skill?.ijru_level && <span className="tag ijru-tag" title={`IJRU level ${skill.ijru_level}${skill.ijru_source ? ` (from ${skill.ijru_source})` : ''}`}>IJRU {skill.ijru_level}</span>}
+  </>;
 }

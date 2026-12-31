@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { Check, Confirm, FamilySelect, Icon, Modal, SearchBox, Seg, useApp } from '../components.jsx';
 import { duplicateSkill } from '../duplicate.js';
-import { CATEGORIES, buildTree, familyHomes, homeOf, matchesSearch } from '../util.js';
+import { isKept, CATEGORIES, buildTree, familyHomes, homeOf, matchesSearch } from '../util.js';
 
 /*
  * Spreadsheet-style editor. Every cell is editable in place; a change is saved when you
@@ -20,7 +20,8 @@ const SKILL_COLS = [
   { key: 'target', label: 'Target', w: 100 },
   { key: 'video_url', label: 'Video URL', w: 170 },
   { key: 'gif_url', label: 'GIF', w: 170, hide: true },
-  { key: 'level', label: 'Difficulty (1–5)', w: 110, hide: true },
+  { key: 'level', label: 'Difficulty (1–5)', w: 110 },
+  { key: 'ijru_level', label: 'IJRU level', w: 90 },
   { key: 'prerequisites', label: 'Prerequisites (IDs)', w: 140, list: true, hide: true },
   { key: 'related', label: 'Related manipulation', w: 170, hide: true },
   { key: 'teaching_notes', label: 'Teaching notes', w: 240, hide: true },
@@ -288,7 +289,7 @@ export default function Spreadsheet() {
       )}
 
       {del && (
-        <Confirm text={`Delete ${del.id} “${del.name}”? This also removes it from athletes’ workouts.`}
+        <Confirm text={`Delete ${del.id} “${del.name}”? This also removes it from athletes’ workouts.${cfg.noun === 'challenge' ? (isKept(del) ? ' It will be deleted for good, with its video link.' : ' The skill and its video stay in the main library under “Kept in main library”.') : ''}`}
           onConfirm={() => run(() => cfg.remove(del.id), 'Row deleted')} onClose={() => setDel(null)} />
       )}
     </div>

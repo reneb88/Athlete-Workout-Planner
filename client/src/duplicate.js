@@ -1,8 +1,8 @@
 import { api } from './api.js';
 import { familySkills } from './util.js';
 
-const COPY_FIELDS = ['category', 'subcategory', 'family', 'name', 'level', 'target', 'prerequisites', 'related', 'video_url', 'gif_url', 'extra_videos', 'ijru_level',
-  'teaching_notes', 'common_mistakes', 'review_notes', 'leads_to', 'required_elements'];
+const COPY_FIELDS = ['category', 'subcategory', 'family', 'name', 'level', 'target', 'prerequisites', 'related', 'video_url', 'video_kind', 'extra_videos', 'ijru_level', 'ijru_source', 'gif_url',
+  'teaching_notes', 'common_mistakes', 'review_notes', 'leads_to', 'next_skill', 'required_elements'];
 
 /** Copy a challenge (everything except its ID) and place the copy right after the original in its family. */
 export async function duplicateSkill(run, skills, sk) {

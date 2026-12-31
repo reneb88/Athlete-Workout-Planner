@@ -100,10 +100,10 @@ export default function Filming() {
                   <h3>{f.name}</h3>
                   <small className="muted">{f.cat} › {f.sub}{use ? ` · ${use} assignment${use === 1 ? '' : 's'}` : ''}</small>
                 </div>
-                {famUrl && <span className="tag ok-tag"><Icon name="check" size={14} /> family video</span>}
+                {famUrl && <span className="tag ok-tag"><Icon name="check" size={14} /> instructional video</span>}
                 <AssignAll family={f} onAssign={(name) => Promise.all(f.skills.map((s) => api.updateSkill(s.id, { film_assignee: name })))
                   .then(() => run(() => Promise.resolve(), `${f.name}: assigned to ${name || 'nobody'}`))} />
-                <button className="btn ghost sm" onClick={() => setFamVideo({ name: f.name, skills: whole })}><Icon name="play" size={16} /> Family video</button>
+                <button className="btn ghost sm" onClick={() => setFamVideo({ name: f.name, skills: whole })}><Icon name="edit" size={16} /> Set video times</button>
               </div>
               <div className="film-rows">
                 {f.skills.map((s) => (
