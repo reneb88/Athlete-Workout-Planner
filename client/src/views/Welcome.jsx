@@ -15,8 +15,7 @@ export default function Welcome({ athlete, workout, onStart }) {
     return () => clearTimeout(t);
   }, [paper]);
   const first = athlete.name.trim().split(/\s+/)[0];
-  const doneIds = workout.progress.filter((p) => p.item_type === 'skill').map((p) => p.item_id);
-  const badges = badgeStatus(app.skills, app.settings?.badges, doneIds).filter((b) => b.tricks.length);
+  const badges = badgeStatus(app.skills, app.settings?.badges, workout.steps).filter((b) => b.tricks.length);
   const total = workout.skill_ids.length + workout.combos.length;
   return (
     <div className="page welcome">
@@ -33,7 +32,7 @@ export default function Welcome({ athlete, workout, onStart }) {
           </section>
           <section className="card">
             <h2>On paper</h2>
-            <p>Print your sheet, then point a phone camera at a code to watch that trick. Show your coach when you land one.</p>
+            <p>Print your sheet, then point a phone camera at a code to watch that trick. Check off each step, and get your coach’s initials when you’ve perfected it.</p>
             {badges.length > 0 && <button className="btn primary" onClick={() => setPaper({ what: 'badges' })}><Icon name="print" size={18} /> Print my badge sheet</button>}
             {total > 0 && <button className="btn ghost" onClick={() => setPaper({ what: 'list' })}><Icon name="print" size={18} /> Print my whole list ({total})</button>}
           </section>
@@ -45,7 +44,7 @@ export default function Welcome({ athlete, workout, onStart }) {
           </div>
         )}
       </div>
-      {paper?.what === 'badges' && <BadgeSheet athlete={athlete} skills={app.skills} badges={app.settings.badges} doneIds={doneIds} qr />}
+      {paper?.what === 'badges' && <BadgeSheet athlete={athlete} skills={app.skills} badges={app.settings.badges} levels={workout.steps} qr />}
       {paper?.what === 'list' && <PrintSheet data={sheetData(athlete, workout, app)} skillById={app.skillById} />}
     </div>
   );

@@ -58,6 +58,11 @@ export async function createApp({ dbFile, seedFile } = {}) {
     return { ...w, history: [], notes: w.notes.filter((n) => !n.done) };
   }));
 
+  app.put('/api/public/:token/step', h((req) => {
+    const w = store.publicStep(req.params.token, String(req.body?.skill_id || ''), req.body?.step);
+    return { ...w, history: [], notes: w.notes.filter((n) => !n.done) };
+  }));
+
   // Everything else under /api requires a signed-in coach.
   app.use('/api', (req, res, next) => (auth.isAuthed(req) ? next() : res.status(401).json({ error: 'Please sign in' })));
 
@@ -67,6 +72,8 @@ export async function createApp({ dbFile, seedFile } = {}) {
   app.post('/api/skills', h((req) => store.createSkill(req.body)));
   app.put('/api/skills/:id', h((req) => store.updateSkill(req.params.id, req.body)));
   app.delete('/api/skills/:id', h((req) => ({ ok: store.deleteSkill(req.params.id) })));
+  app.put('/api/badges/:skillId', h((req) => store.moveBadge(req.params.skillId, req.body?.badge, req.body?.index)));
+  app.put('/api/steps/:athleteId', h((req) => store.setStep(req.params.athleteId, String(req.body?.skill_id || ''), req.body?.step)));
   app.post('/api/skills/merge', h((req) => store.mergeSkills(req.body || {})));
   app.post('/api/skills/reorder', h((req) => { store.reorderSkills(req.body.ids || []); }));
 

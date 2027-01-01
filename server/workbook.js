@@ -64,6 +64,7 @@ const SKILL_ALIASES = {
   film_note: ['Film note', 'Filming note'],
   ijru_level: ['IJRU level', 'IJRU level (Encycropedia)', 'Encycropedia level'],
   badge: ['Badge'],
+  badge_order: ['Badge order'],
   extra_videos: ['More videos', 'Extra videos'],
 };
 
@@ -123,6 +124,8 @@ export async function parseWorkbook(buffer) {
     athlete_id: ['Athlete ID'], item_type: ['Type'], item_id: ['Item ID'], completed_at: ['Completed at'],
   });
 
+  const steps = readTable(sheet('Badge steps'), 'Athlete ID', { athlete_id: ['Athlete ID'], skill_id: ['Skill ID'], step: ['Step'], at: ['Date'] });
+
   const noteSheet = sheet('Athlete Notes');
   const athleteNotes = noteSheet ? readTable(noteSheet, 'Athlete ID', {
     athlete_id: ['Athlete ID'], kind: ['Type'], title: ['Title'], notes: ['Notes', 'Moves / notes'], video_url: ['Video URL'], done: ['Done'],
@@ -141,7 +144,7 @@ export async function parseWorkbook(buffer) {
 
   const hasTemplatesSheet = !!sheet('Templates');
   return {
-    skills, athletes, combos, skillAssignments, comboAssignments, progress,
+    skills, athletes, combos, skillAssignments, comboAssignments, progress, steps,
     templates: hasTemplatesSheet ? templates : undefined,
     athleteNotes,
   };
@@ -194,6 +197,7 @@ export async function buildWorkbook(store) {
     { header: 'Video type', key: 'video_kind', width: 12 },
     { header: 'More videos', key: 'extra_videos', width: 50 },
     { header: 'Badge', key: 'badge', width: 8 },
+    { header: 'Badge order', key: 'badge_order', width: 11 },
   ];
   for (const s of snap.skills) lib.addRow({ ...s, extra_videos: s.extra_videos.map((v) => (v.label ? `${v.label}: ${v.url}` : v.url)).join('; '), prerequisites: s.prerequisites.join(', '), leads_to: s.leads_to ? s.leads_to.split('|').join(' › ') : '' });
   styleHeader(lib);
@@ -296,6 +300,15 @@ export async function buildWorkbook(store) {
       item: p.item_type === 'skill' ? (s ? `${s.family}: ${s.name}` : '') : comboName[p.item_id] });
   }
   styleHeader(pr);
+
+  const bs = wb.addWorksheet('Badge steps'); // step 1 = tried it, 3 = perfected it (completed it is in Progress)
+  bs.columns = [
+    { header: 'Athlete ID', key: 'athlete_id', width: 11 }, { header: 'Athlete name', key: 'athlete', width: 24 },
+    { header: 'Skill ID', key: 'skill_id', width: 9 }, { header: 'Item', key: 'item', width: 40 },
+    { header: 'Step', key: 'step', width: 7 }, { header: 'Date', key: 'at', width: 22 },
+  ];
+  for (const p of all.steps) bs.addRow({ ...p, athlete: athName[p.athlete_id], item: skillName[p.skill_id]?.name || '' });
+  styleHeader(bs);
 
   const tp = wb.addWorksheet('Templates');
   tp.columns = [

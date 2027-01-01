@@ -62,6 +62,14 @@ export default function AthleteView({ athleteId, publicToken, initial }) {
     } catch (e) { toast(e.message, 'err'); load(); }
   }
 
+  async function setStep(id, step) {
+    setW((v) => ({ ...v, steps: { ...v.steps, [id]: step } }));
+    try {
+      if (publicToken) setW(await api.publicStep(publicToken, id, step));
+      else { setW(await api.setStep(athleteId, id, step)); app.reload(); }
+    } catch (e) { toast(e.message, 'err'); load(); }
+  }
+
   const routines = assignedCombos.filter((c) => c.kind === 'routine');
   const comboList = assignedCombos.filter((c) => c.kind !== 'routine');
 
@@ -120,8 +128,7 @@ export default function AthleteView({ athleteId, publicToken, initial }) {
       </div>
 
       {!exploring && <BadgeBoard skills={app.skills} badges={app.settings?.badges} collapsible onPlay={setVideo}
-        doneIds={w.progress.filter((p) => p.item_type === 'skill').map((p) => p.item_id)}
-        onToggle={readOnly ? null : (id, on) => toggle('skill', id, on)} />}
+        levels={w.steps} max={readOnly ? 2 : 3} onStep={setStep} />}
 
       {total === 0 && !exploring && (readOnly ? <Empty title="Your list is on its way">Your coach is still picking your skills.</Empty>
         : <Empty title="Nothing assigned yet">Use the Workout Designer to assign challenges to {athlete.name}.</Empty>)}

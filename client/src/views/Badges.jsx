@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
+import BadgeArrange from '../BadgeArrange.jsx';
 import { BadgeBoard, Medal } from '../BadgeBoard.jsx';
 import BadgeSheet from '../BadgeSheet.jsx';
 import { Empty, Icon, Modal, VideoModal, useApp } from '../components.jsx';
@@ -7,10 +8,11 @@ import { badgeStatus } from '../util.js';
 
 /** Level-up badges: everyone at a glance, or one athlete's badges with the tricks to check off. */
 export default function Badges({ initial }) {
-  const { skills, athletes, settings, badgeDone = {}, run, toast } = useApp();
+  const { skills, athletes, settings, badgeSteps = {}, run, toast } = useApp();
   const [who, setWho] = useState(initial || '');
   const [video, setVideo] = useState(null);
   const [edit, setEdit] = useState(null);
+  const [arrange, setArrange] = useState(false);
   const [print, setPrint] = useState(null); // the print window's choices while it's open
   const [sheets, setSheets] = useState(null); // athletes being printed ([null] = a blank sheet)
   useEffect(() => {
@@ -20,14 +22,13 @@ export default function Badges({ initial }) {
   }, [sheets]);
   const badges = settings.badges;
   const athlete = athletes.find((a) => a.id === who);
-  const statusOf = (id, done = badgeDone[id] || []) => badgeStatus(skills, badges, done);
+  const statusOf = (id, levels = badgeSteps[id]) => badgeStatus(skills, badges, levels);
 
-  async function toggle(id, on) {
-    const before = badgeDone[who] || [];
+  async function setStep(id, step) {
     const had = statusOf(who).filter((b) => b.earned).map((b) => b.n);
-    await run(() => api.setProgress(who, 'skill', id, on)).catch(() => {});
-    const won = statusOf(who, on ? [...before, id] : before).find((b) => b.earned && !had.includes(b.n));
-    if (on && won) toast(`${athlete.name} earned the ${won.name} badge!`);
+    try { await run(() => api.setStep(who, id, step)); } catch { return; }
+    const won = statusOf(who, { ...badgeSteps[who], [id]: step }).find((b) => b.earned && !had.includes(b.n));
+    if (won) toast(`${athlete.name} earned the ${won.name} badge!`);
   }
 
   return (
@@ -35,22 +36,23 @@ export default function Badges({ initial }) {
       <div className="page-head">
         <div>
           <h1>Badges</h1>
-          <p className="muted">Check off a trick and it counts toward the badge. To change which tricks count, use the <b>Badge</b> column on the <a href="#/sheet">Sheet</a>.</p>
+          <p className="muted">{arrange ? 'Drag a trick to move it, or use the arrows and the badge menu. Changes save right away.' : 'Each trick has three steps: tried it, completed it, perfected it. A trick counts toward the badge once you mark it perfected.'}</p>
         </div>
         <div className="btn-group">
         <button className="btn primary" onClick={() => setPrint({ who: who ? 'one' : 'blank', qr: true })}><Icon name="print" /> Print sheets</button>
+        <button className={`btn ${arrange ? 'primary' : 'ghost'}`} onClick={() => setArrange((x) => !x)}>{arrange ? 'Done arranging' : 'Arrange tricks'}</button>
         <button className="btn ghost" onClick={() => setEdit(badges.map((b) => ({ ...b })))}>Edit badges</button>
         </div>
       </div>
-      <div className="toolbar">
+      {!arrange && <div className="toolbar">
         <select className="select" value={who} onChange={(e) => setWho(e.target.value)} aria-label="Athlete">
           <option value="">Everyone</option>
           {athletes.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
         </select>
-      </div>
+      </div>}
 
-      {athlete ? (
-        <BadgeBoard key={who} skills={skills} badges={badges} doneIds={badgeDone[who] || []} onToggle={toggle} onPlay={setVideo} />
+      {arrange ? <BadgeArrange badges={badges} /> : athlete ? (
+        <BadgeBoard key={who} skills={skills} badges={badges} levels={badgeSteps[who]} onStep={setStep} onPlay={setVideo} />
       ) : athletes.length === 0 ? <Empty title="No athletes yet" /> : (
         <div className="card" style={{ overflowX: 'auto' }}>
           <table className="badge-team">
@@ -71,8 +73,8 @@ export default function Badges({ initial }) {
         <Modal title="Print badge sheets" onClose={() => setPrint(null)}
           footer={<><button className="btn ghost" onClick={() => setPrint(null)}>Cancel</button>
             <button className="btn primary" onClick={() => { setSheets({ list: print.who === 'one' ? [athlete] : print.who === 'all' ? athletes : [null], qr: print.qr }); setPrint(null); }}><Icon name="print" /> Print</button></>}>
-          <p className="muted small">Each sheet has every badge, its tricks and a line for the coach to sign.</p>
-          {[...(athlete ? [['one', `${athlete.name} (tricks they’ve finished are checked)`]] : []),
+          <p className="muted small">Each sheet has every badge, its tricks and boxes for tried it, completed it and perfected it.</p>
+          {[...(athlete ? [['one', `${athlete.name} (their steps so far are filled in)`]] : []),
             ['blank', 'Blank sheet (kids write their own name)'], ['all', `Everyone: ${athletes.length} sheets, one per athlete`]].map(([v, label]) => (
               <label key={v} className="opt" style={{ display: 'flex' }}><input type="radio" name="badge-print" checked={print.who === v} onChange={() => setPrint((p) => ({ ...p, who: v }))} /> {label}</label>
           ))}
@@ -80,7 +82,7 @@ export default function Badges({ initial }) {
             QR code for every trick’s video (two pages: print front and back)</label>
         </Modal>
       )}
-      {sheets?.list.map((a, i) => <BadgeSheet key={a?.id || `blank${i}`} athlete={a} skills={skills} badges={badges} doneIds={a ? badgeDone[a.id] || [] : []} qr={sheets.qr} />)}
+      {sheets?.list.map((a, i) => <BadgeSheet key={a?.id || `blank${i}`} athlete={a} skills={skills} badges={badges} levels={a ? badgeSteps[a.id] : {}} qr={sheets.qr} />)}
 
       {edit && (
         <Modal title="Edit badges" onClose={() => setEdit(null)}

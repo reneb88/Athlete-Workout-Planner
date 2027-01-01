@@ -471,7 +471,7 @@ test('badges: tricks, settings, progress, and the spreadsheet column', async () 
   assert.equal(s.getSkill('S002').badge, '');
   s.setProgress('A01', 'skill', 'S001', true);
   s.setProgress('A01', 'skill', 'S002', true);
-  assert.deepEqual(s.snapshot().badgeDone, { A01: ['S001'] });
+  assert.deepEqual(s.snapshot().badgeSteps, { A01: { S001: 2 } });
   assert.equal(s.getSettings().badges.length, 5);
   assert.equal(s.getSettings().badges[4].need, 5);
   s.setSettings({ badges: [{ name: 'Hopper', need: 3 }, { name: '' }] });
@@ -484,4 +484,40 @@ test('badges: tricks, settings, progress, and the spreadsheet column', async () 
   assert.equal(s.mergeSkills({ keep: dup, ids: [dup, 'S001'] }).badge, '1');
   s.deleteSkill(dup);
   assert.equal(s.getSkill(dup).badge, '');
+});
+
+test('badge steps: tried, completed, perfected; athletes can only reach completed', async () => {
+  const s = await fresh();
+  s.updateSkill('S001', { badge: '1' });
+  assert.equal(s.setStep('A01', 'S001', 1).steps.S001, 1);
+  assert.equal(s.getWorkout('A01').progress.length, 0);
+  assert.equal(s.setStep('A01', 'S001', 3).steps.S001, 3);
+  assert.equal(s.getWorkout('A01').progress.length, 1); // perfected is also completed on the checklist
+  const back = openDb(':memory:');
+  back.importData(await parseWorkbook(await buildWorkbook(s)));
+  assert.equal(back.getWorkout('A01').steps.S001, 3);
+  const t = s.shareToken('A01');
+  assert.throws(() => s.publicStep(t, 'S001', 1), /already/);
+  s.setStep('A01', 'S001', 0);
+  assert.deepEqual(s.getWorkout('A01').steps, {});
+  assert.equal(s.publicStep(t, 'S001', 2).steps.S001, 2);
+  assert.throws(() => s.publicStep(t, 'S001', 3), /Only your coach/);
+  assert.throws(() => s.publicStep(t, 'S002', 1), /Not a badge/);
+  s.setStep('A01', 'S001', 3);
+  s.mergeSkills({ keep: 'S002', ids: ['S002', 'S001'] });
+  assert.equal(s.getWorkout('A01').steps.S002, 3);
+});
+
+test('badge tricks can be added, ordered, moved and taken out', async () => {
+  const s = await fresh();
+  const order = (n) => s.snapshot().skills.filter((x) => x.badge === n).sort((a, b) => a.badge_order - b.badge_order).map((x) => x.id);
+  for (const id of ['S003', 'S001', 'S002']) s.updateSkill(id, { badge: '1' });
+  assert.deepEqual(order('1'), ['S003', 'S001', 'S002']);
+  s.moveBadge('S002', '1', 0);
+  assert.deepEqual(order('1'), ['S002', 'S003', 'S001']);
+  s.moveBadge('S003', '2');
+  assert.deepEqual([order('1'), order('2')], [['S002', 'S001'], ['S003']]);
+  s.moveBadge('S002', '');
+  assert.deepEqual(order('1'), ['S001']);
+  assert.throws(() => s.moveBadge('S001', '9'), /1 to 5/);
 });

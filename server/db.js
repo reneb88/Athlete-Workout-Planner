@@ -119,6 +119,13 @@ CREATE TABLE IF NOT EXISTS progress (
   completed_at TEXT NOT NULL DEFAULT (datetime('now')),
   PRIMARY KEY (athlete_id, item_type, item_id)
 );
+CREATE TABLE IF NOT EXISTS skill_steps (
+  athlete_id TEXT NOT NULL REFERENCES athletes(id) ON DELETE CASCADE,
+  skill_id TEXT NOT NULL REFERENCES skills(id) ON DELETE CASCADE,
+  step INTEGER NOT NULL CHECK (step IN (1, 3)),
+  at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (athlete_id, skill_id, step)
+);
 CREATE TABLE IF NOT EXISTS templates (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL,
@@ -133,7 +140,7 @@ CREATE TABLE IF NOT EXISTS templates (
 const SKILL_FIELDS = ['category', 'subcategory', 'family', 'name', 'level', 'sequence', 'target',
   'prerequisites', 'related', 'video_url', 'teaching_notes', 'common_mistakes', 'source_page',
   'review_notes', 'leads_to', 'required_elements', 'film_status', 'film_assignee', 'film_note', 'gif_url', 'video_kind', 'ijru_level', 'ijru_source', 'next_skill', 'sort_order',
-  'extra_videos', 'badge'];
+  'extra_videos', 'badge', 'badge_order'];
 
 /** Five level-up badges. `need` = how many of its tricks earn it (0 = all of them). */
 export const DEFAULT_BADGES = [
@@ -215,6 +222,9 @@ export function openDb(file) {
   }
   if (!db.prepare('PRAGMA table_info(skills)').all().some((c) => c.name === 'extra_videos')) {
     db.exec("ALTER TABLE skills ADD COLUMN extra_videos TEXT NOT NULL DEFAULT '[]'");
+  }
+  if (!db.prepare('PRAGMA table_info(skills)').all().some((c) => c.name === 'badge_order')) {
+    db.exec('ALTER TABLE skills ADD COLUMN badge_order INTEGER NOT NULL DEFAULT 0');
   }
   const store = new Store(db);
   // One time: link existing "Try …" steps to the family they lead to.
@@ -305,6 +315,7 @@ export function normalizeSkill(input) {
   if ('ijru_source' in s) s.ijru_source = str(s.ijru_source);
   if ('extra_videos' in s) s.extra_videos = JSON.stringify(parseVideos(s.extra_videos));
   if ('sequence' in s) s.sequence = Number(s.sequence) || 0;
+  if ('badge_order' in s) s.badge_order = Number(s.badge_order) || 0;
   if ('sort_order' in s) s.sort_order = Number(s.sort_order) || 0;
   if ('required_elements' in s) s.required_elements = normalizeRequired(s.required_elements);
   // Difficulty 1–5 is kept in "level": "**" or "2 stars" become "2"
@@ -345,9 +356,8 @@ class Store {
         combo_ids: JSON.parse(t.combo_ids),
         dismissed_ids: JSON.parse(t.dismissed_ids),
       })),
-      // badge tricks each athlete has finished
-      badgeDone: d.prepare("SELECT p.athlete_id, p.item_id FROM progress p JOIN skills s ON s.id = p.item_id WHERE p.item_type = 'skill' AND s.badge != ''").all()
-        .reduce((m, r) => { (m[r.athlete_id] ||= []).push(r.item_id); return m; }, {}),
+      // step reached on each badge trick: 1 tried it, 2 completed it, 3 perfected it
+      badgeSteps: this.stepLevels('', true),
       // how many athletes have each skill — used to prioritise filming
       skillUse: Object.fromEntries(d.prepare('SELECT skill_id, COUNT(*) AS n FROM skill_assignments GROUP BY skill_id').all()
         .map((r) => [r.skill_id, r.n])),
@@ -447,6 +457,23 @@ class Store {
     }
     // Renamed to "Try …" (and not linked by hand): link it to that family.
     if ('name' in s && !('leads_to' in s)) this.autoLinkTry(id);
+    // Given a badge (or a different one): it joins the end of that badge's list.
+    if ('badge' in s && s.badge !== cur.badge) this.moveBadge(id, s.badge);
+    return this.getSkill(id);
+  }
+
+  /** Put a trick in a badge (1–5, or '' for none) at a position in its list; without one it goes last. */
+  moveBadge(id, badge, index = null) {
+    if (!this.getSkill(id)) throw httpError(404, 'Skill not found');
+    const to = str(badge);
+    if (!/^[1-5]?$/.test(to)) throw httpError(400, 'Pick badge 1 to 5');
+    const d = this.db;
+    if (!to) { d.prepare("UPDATE skills SET badge = '', badge_order = 0 WHERE id = ?").run(id); return this.getSkill(id); }
+    const ids = d.prepare('SELECT id FROM skills WHERE badge = ? AND id != ? ORDER BY badge_order, sort_order, id').all(to, id).map((r) => r.id);
+    const at = index === null || index === undefined ? ids.length : Math.max(0, Math.min(ids.length, Math.round(Number(index)) || 0));
+    ids.splice(at, 0, id);
+    const st = d.prepare('UPDATE skills SET badge = ?, badge_order = ? WHERE id = ?');
+    ids.forEach((x, i) => st.run(to, i + 1, x));
     return this.getSkill(id);
   }
 
@@ -476,6 +503,7 @@ class Store {
         this.db.prepare("UPDATE skills SET next_skill = '' WHERE next_skill = ?").run(id);
         this.db.prepare("DELETE FROM progress WHERE item_type = 'skill' AND item_id = ?").run(id);
         this.db.prepare('DELETE FROM skill_assignments WHERE skill_id = ?').run(id);
+        this.db.prepare('DELETE FROM skill_steps WHERE skill_id = ?').run(id);
         this.updateSkill(id, { subcategory: KEPT_SUBCATEGORY, family: KEPT_FAMILY, leads_to: '', next_skill: '', badge: '' });
         return true;
       });
@@ -561,6 +589,7 @@ class Store {
           ON CONFLICT(athlete_id, skill_id) DO UPDATE SET assigned_at = min(assigned_at, excluded.assigned_at)`).run(keep.id, id);
         d.prepare(`INSERT INTO progress (athlete_id, item_type, item_id, completed_at) SELECT athlete_id, 'skill', ?, completed_at FROM progress WHERE item_type = 'skill' AND item_id = ?
           ON CONFLICT(athlete_id, item_type, item_id) DO UPDATE SET completed_at = min(completed_at, excluded.completed_at)`).run(keep.id, id);
+        d.prepare('INSERT OR IGNORE INTO skill_steps (athlete_id, skill_id, step, at) SELECT athlete_id, ?, step, at FROM skill_steps WHERE skill_id = ?').run(keep.id, id);
         d.prepare('INSERT OR IGNORE INTO combo_checkpoints (combo_id, skill_id) SELECT combo_id, ? FROM combo_checkpoints WHERE skill_id = ?').run(keep.id, id);
         d.prepare('UPDATE athlete_notes SET skill_id = ? WHERE skill_id = ?').run(keep.id, id);
         d.prepare('UPDATE skills SET next_skill = ? WHERE next_skill = ?').run(keep.id, id);
@@ -785,6 +814,16 @@ class Store {
     return this.setProgress(a.id, itemType, itemId, done);
   }
 
+  /** Through their own link an athlete can say they tried or completed a badge trick; only a coach can mark it perfected. */
+  publicStep(token, skillId, level) {
+    const a = this.athleteByToken(token);
+    if (!a) throw httpError(404, 'Link not found');
+    if (!this.getSkill(skillId)?.badge) throw httpError(403, 'Not a badge trick');
+    if (Number(level) > 2) throw httpError(403, 'Only your coach can mark a trick perfected');
+    if ((this.stepLevels(a.id)[a.id]?.[skillId] || 0) === 3) throw httpError(403, 'Your coach already marked this one perfected');
+    return this.setStep(a.id, skillId, level);
+  }
+
   /** Remember when this athlete's checklist was last printed / made into a PDF. */
   markPrinted(id) {
     if (!this.getAthlete(id)) throw httpError(404, 'Athlete not found');
@@ -881,6 +920,7 @@ class Store {
       history: d.prepare('SELECT item_type, item_id, item_name, action, at FROM assignment_log WHERE athlete_id = ? ORDER BY id DESC LIMIT 300').all(athleteId),
       dismissed_ids: d.prepare('SELECT combo_id FROM combo_dismissals WHERE athlete_id = ?').all(athleteId).map((r) => r.combo_id),
       progress: d.prepare('SELECT item_type, item_id, completed_at FROM progress WHERE athlete_id = ?').all(athleteId),
+      steps: this.stepLevels(athleteId)[athleteId] || {},
     };
   }
 
@@ -964,6 +1004,36 @@ class Store {
     return this.getWorkout(athleteId);
   }
 
+  /** Step reached per athlete and skill: { A01: { S001: 3 } }. "Completed it" is the same as the checklist's tick. */
+  stepLevels(athleteId = '', badgeOnly = false) {
+    const out = {};
+    const rows = this.db.prepare(`SELECT x.athlete_id, x.skill_id, MAX(x.step) AS step FROM (
+        SELECT athlete_id, skill_id, step FROM skill_steps
+        UNION ALL SELECT athlete_id, item_id, 2 FROM progress WHERE item_type = 'skill') x
+      JOIN skills s ON s.id = x.skill_id WHERE (? = '' OR x.athlete_id = ?) AND (? = 0 OR s.badge != '')
+      GROUP BY x.athlete_id, x.skill_id`).all(athleteId, athleteId, badgeOnly ? 1 : 0);
+    for (const r of rows) (out[r.athlete_id] ||= {})[r.skill_id] = r.step;
+    return out;
+  }
+
+  /** Set how far an athlete is on a trick: 0 not started, 1 tried it, 2 completed it, 3 perfected it (the coach's call). */
+  setStep(athleteId, skillId, level) {
+    if (!this.getAthlete(athleteId)) throw httpError(404, 'Athlete not found');
+    if (!this.getSkill(skillId)) throw httpError(404, 'Skill not found');
+    const n = Number(level);
+    if (![0, 1, 2, 3].includes(n)) throw httpError(400, 'Step must be 0 to 3');
+    const d = this.db;
+    tx(d, () => {
+      const add = (step) => d.prepare('INSERT OR IGNORE INTO skill_steps (athlete_id, skill_id, step) VALUES (?, ?, ?)').run(athleteId, skillId, step);
+      const drop = (step) => d.prepare('DELETE FROM skill_steps WHERE athlete_id = ? AND skill_id = ? AND step = ?').run(athleteId, skillId, step);
+      if (n >= 1) add(1); else drop(1);
+      if (n >= 3) add(3); else drop(3);
+      if (n >= 2) d.prepare("INSERT OR IGNORE INTO progress (athlete_id, item_type, item_id) VALUES (?, 'skill', ?)").run(athleteId, skillId);
+      else d.prepare("DELETE FROM progress WHERE athlete_id = ? AND item_type = 'skill' AND item_id = ?").run(athleteId, skillId);
+    });
+    return this.getWorkout(athleteId);
+  }
+
   // ---------- Templates ----------
   createTemplate({ name, description = '', skill_ids = [], combo_ids = [], dismissed_ids = [] }) {
     if (!str(name)) throw httpError(400, 'Template name is required');
@@ -997,6 +1067,7 @@ class Store {
       combos: d.prepare('SELECT * FROM combo_assignments ORDER BY athlete_id').all(),
       dismissals: d.prepare('SELECT * FROM combo_dismissals ORDER BY athlete_id').all(),
       progress: d.prepare('SELECT * FROM progress ORDER BY athlete_id').all(),
+      steps: d.prepare('SELECT * FROM skill_steps ORDER BY athlete_id, skill_id, step').all(),
     };
   }
 
@@ -1009,7 +1080,7 @@ class Store {
     const counts = { skills: 0, athletes: 0, combos: 0, assignments: 0, progress: 0, templates: 0 };
     tx(d, () => {
       if (replace) {
-        d.exec('DELETE FROM progress; DELETE FROM combo_dismissals; DELETE FROM combo_assignments; DELETE FROM skill_assignments; DELETE FROM combo_checkpoints; DELETE FROM combo_after; DELETE FROM combos; DELETE FROM athletes; DELETE FROM skills;');
+        d.exec('DELETE FROM skill_steps; DELETE FROM progress; DELETE FROM combo_dismissals; DELETE FROM combo_assignments; DELETE FROM skill_assignments; DELETE FROM combo_checkpoints; DELETE FROM combo_after; DELETE FROM combos; DELETE FROM athletes; DELETE FROM skills;');
         if (data.templates) d.exec('DELETE FROM templates');
       }
       (data.skills || []).forEach((raw, i) => {
@@ -1031,7 +1102,7 @@ class Store {
         const upd = SKILL_FIELDS.filter((f) => f in raw || f === 'sort_order');
         d.prepare(`INSERT INTO skills (id, ${SKILL_FIELDS.join(',')}) VALUES (?, ${SKILL_FIELDS.map(() => '?').join(',')})
           ON CONFLICT(id) DO UPDATE SET ${upd.map((f) => `${f}=excluded.${f}`).join(', ')}`)
-          .run(str(raw.id), ...SKILL_FIELDS.map((f) => s[f] ?? (f === 'sequence' || f === 'sort_order' ? 0 : '')));
+          .run(str(raw.id), ...SKILL_FIELDS.map((f) => s[f] ?? (['sequence', 'sort_order', 'badge_order'].includes(f) ? 0 : '')));
         counts.skills++;
       });
       // second pass: "Leads to" may name families that were only just imported
@@ -1089,6 +1160,11 @@ class Store {
         d.prepare('INSERT OR IGNORE INTO progress (athlete_id, item_type, item_id, completed_at) VALUES (?, ?, ?, ?)')
           .run(p.athlete_id, p.item_type, str(p.item_id), str(p.completed_at) || new Date().toISOString());
         counts.progress++;
+      }
+      for (const p of data.steps || []) {
+        if (!has('athletes', p.athlete_id) || !has('skills', p.skill_id) || !['1', '3'].includes(str(p.step))) continue;
+        d.prepare('INSERT OR IGNORE INTO skill_steps (athlete_id, skill_id, step, at) VALUES (?, ?, ?, ?)')
+          .run(p.athlete_id, str(p.skill_id), Number(p.step), str(p.at) || new Date().toISOString());
       }
       if (data.athleteNotes) {
         if (replace) d.exec('DELETE FROM athlete_notes');

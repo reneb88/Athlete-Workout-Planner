@@ -354,14 +354,21 @@ export function groupByType(notes, skillById, homes) {
   return out;
 }
 
-/** The five badges with their tricks, and how far along someone is (`doneIds` = finished skill IDs). */
-export function badgeStatus(skills, badges = [], doneIds = []) {
-  const done = new Set(doneIds);
+/** The three steps on every badge trick. The coach marks the last one; that's what counts toward the badge. */
+export const STEPS = ['Tried it', 'Completed it', 'Perfected it'];
+/** A badge's tricks in the coach's order. */
+export const badgeTricks = (skills, n) => skills.filter((s) => s.badge === String(n))
+  .sort((a, b) => (a.badge_order || 0) - (b.badge_order || 0) || a.sort_order - b.sort_order);
+/** The five badges with their tricks, and how far along someone is (`levels` = step reached per skill ID, 0–3). */
+export function badgeStatus(skills, badges = [], levels = {}) {
   return badges.map((b, i) => {
-    const tricks = skills.filter((s) => s.badge === String(i + 1));
+    const tricks = badgeTricks(skills, i + 1);
     const need = b.need > 0 ? Math.min(b.need, tricks.length) : tricks.length;
-    const got = tricks.filter((s) => done.has(s.id)).length;
-    return { n: i + 1, name: b.name, tricks, need, got, earned: need > 0 && got >= need };
+    const steps = tricks.map((s) => levels[s.id] || 0).sort((x, y) => y - x);
+    const got = steps.filter((x) => x === 3).length;
+    // every step moves the bar, so trying and completing show progress too
+    const pct = need ? Math.round((steps.slice(0, need).reduce((t, x) => t + x, 0) / (need * 3)) * 100) : 0;
+    return { n: i + 1, name: b.name, tricks, need, got, pct, earned: need > 0 && got >= need };
   });
 }
 
