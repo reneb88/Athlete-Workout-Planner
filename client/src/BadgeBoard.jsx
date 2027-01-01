@@ -32,7 +32,7 @@ export function StepButtons({ level, max, onSet, name }) {
         return (
           <button key={n} type="button" className={`step s${n} ${on ? 'on' : ''}`} aria-pressed={on} disabled={locked || n > max}
             title={n > max ? 'Your coach marks this one' : undefined} onClick={() => onSet(level === n ? n - 1 : n)}>
-            {on && <Icon name="check" size={14} />}{label}
+            <span className="step-box">{on && <Icon name="check" size={13} />}</span>{label}
           </button>
         );
       })}
@@ -69,7 +69,7 @@ export function BadgeBoard({ skills, badges, levels = {}, max = 3, onStep, onPla
               const [main, ...more] = skillVideos(s);
               const level = levels[s.id] || 0;
               return (
-                <li key={s.id} className={level === 3 ? 'on' : ''}>
+                <li key={s.id}>
                   <div className="bl-name">{skillLabel(s)}</div>
                   {main && <button type="button" className="icon-btn accent" aria-label={`Watch ${skillLabel(s)}`} onClick={() => onPlay({ url: main.url, more, title: skillLabel(s) })}><Icon name="play" /></button>}
                   <StepButtons level={level} max={max} name={skillLabel(s)} onSet={(n) => onStep(s.id, n)} />
