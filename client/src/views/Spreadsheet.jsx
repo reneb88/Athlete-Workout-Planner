@@ -2,7 +2,9 @@ import { useMemo, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { Check, Confirm, FamilySelect, Icon, Modal, SearchBox, Seg, useApp } from '../components.jsx';
 import { duplicateSkill } from '../duplicate.js';
-import { isKept, CATEGORIES, buildTree, familyHomes, homeOf, matchesSearch } from '../util.js';
+import MergeSkills from '../MergeSkills.jsx';
+import VideoDock from '../VideoDock.jsx';
+import { isKept, CATEGORIES, buildTree, familyHomes, homeOf, matchesSearch, skillVideos } from '../util.js';
 
 /*
  * Spreadsheet-style editor. Every cell is editable in place; a change is saved when you
@@ -66,6 +68,21 @@ export default function Spreadsheet() {
     return n;
   });
   const scroller = useRef(null);
+  const dock = useRef(null);
+  const [picked, setPicked] = useState(null); // null = not merging; otherwise the IDs ticked so far
+  const [merging, setMerging] = useState(null);
+  const dockOn = tab === 'skills' && prefs.video !== false;
+  const showDock = (on) => setPrefs((p) => ({ ...p, video: on }));
+  const followRow = (e) => {
+    const id = e.target.closest?.('tr[data-id]')?.dataset.id;
+    if (id) dock.current?.show(id);
+  };
+  const togglePick = (id) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+  const pickedSkills = (picked || []).map((id) => skills.find((s) => s.id === id)).filter(Boolean);
+  function playRow(id) {
+    if (!dockOn) showDock(true);
+    setTimeout(() => dock.current?.show(id), 0);
+  }
 
   // Every progression (category › subcategory › family) in the order the app shows it,
   // built from the full library so step numbers are always the real position.
@@ -176,7 +193,7 @@ export default function Spreadsheet() {
         <button className="btn primary" onClick={addRow}><Icon name="plus" /> Add {cfg.noun}</button>
       </div>
       <div className="toolbar">
-        <Seg value={tab} onChange={(t) => { setTab(t); setQ(''); }} options={[
+        <Seg value={tab} onChange={(t) => { setTab(t); setQ(''); setPicked(null); }} options={[
           { value: 'skills', label: `Master Library (${skills.length})` },
           { value: 'athletes', label: `Athletes (${athletes.length})` },
           { value: 'combos', label: `Combos (${combos.length})` },
@@ -195,10 +212,20 @@ export default function Spreadsheet() {
             <option value="original">Original row order</option>
           </select>
         )}
+        {tab === 'skills' && !picked && <button className="btn ghost sm" onClick={() => setPicked([])}>Merge duplicates</button>}
+        {tab === 'skills' && !dockOn && <button className="btn ghost sm" onClick={() => showDock(true)}><Icon name="play" size={16} /> Show videos</button>}
         {cfg.rows.length !== total && <span className="count">{cfg.rows.length} of {total} rows</span>}
       </div>
 
-      <div className={`sheet-wrap card ${prefs.compact ? 'compact' : ''}`} ref={scroller}>
+      {picked && (
+        <div className="merge-bar">
+          <span className="grow">{pickedSkills.length ? <><b>{pickedSkills.length} ticked:</b> {pickedSkills.map((s) => `${s.name} (${s.id})`).join(', ')}</> : 'Tick the rows that are the same trick, then tap Merge.'}</span>
+          <button className="btn ghost sm" onClick={() => setPicked(null)}>Cancel</button>
+          <button className="btn primary sm" disabled={pickedSkills.length < 2} onClick={() => setMerging(pickedSkills)}>Merge{pickedSkills.length > 1 ? ` ${pickedSkills.length} rows` : ''}</button>
+        </div>
+      )}
+      <div className={`sheet-area ${dockOn ? 'with-dock' : ''}`}>
+      <div onFocus={dockOn ? followRow : undefined} onClick={dockOn ? followRow : undefined} className={`sheet-wrap card ${prefs.compact ? 'compact' : ''}`} ref={scroller}>
         <table className="sheet">
           <thead>
             <tr>
@@ -209,12 +236,14 @@ export default function Spreadsheet() {
           </thead>
           <tbody>
             {cfg.rows.map((row, i) => (
-              <tr key={row.id} className={`${row.category ? `cat-${row.category.toLowerCase()}` : ''} ${tab === 'skills' && order === 'progression' && groups.byId[row.id]?.first ? 'group-start' : ''}`}>
-                <td className="rownum">{i + 1}</td>
+              <tr key={row.id} data-id={row.id} className={`${row.category ? `cat-${row.category.toLowerCase()}` : ''} ${tab === 'skills' && order === 'progression' && groups.byId[row.id]?.first ? 'group-start' : ''}`}>
+                <td className="rownum">{picked
+                  ? <label className="row-pick"><input type="checkbox" checked={picked.includes(row.id)} onChange={() => togglePick(row.id)} aria-label={`Merge ${row.id} ${row.name}`} />{i + 1}</label>
+                  : i + 1}</td>
                 {visibleCols.map((col) => {
                   const v = display(col, row[col.key]);
                   return (
-                    <td key={col.key}>
+                    <td key={col.key} className={col.key === 'video_url' && tab === 'skills' ? 'has-play' : undefined}>
                       {col.family ? (
                         <FamilySelect className="" value={v} skills={skills} exclude={row.family}
                           label={`${col.label} for ${row.id}`} onChange={(val) => commit(row, col, val)} />
@@ -237,6 +266,11 @@ export default function Spreadsheet() {
                             if (e.key === 'Escape') { e.currentTarget.value = v; e.currentTarget.blur(); }
                           }}
                         />
+                      )}
+                      {col.key === 'video_url' && tab === 'skills' && skillVideos(row).length > 0 && (
+                        <button className="cell-play" onClick={() => playRow(row.id)} aria-label={`Play ${row.name}`}
+                          title={skillVideos(row).length > 1 ? `${skillVideos(row).length} videos` : 'Play video'}>
+                          <Icon name="play" size={16} />{skillVideos(row).length > 1 && skillVideos(row).length}</button>
                       )}
                     </td>
                   );
@@ -265,6 +299,8 @@ export default function Spreadsheet() {
         </table>
         {cfg.rows.length === 0 && <p className="muted" style={{ padding: 16 }}>No rows match.</p>}
       </div>
+      {dockOn && <VideoDock ref={dock} skills={skills} onClose={() => showDock(false)} />}
+      </div>
       <button className="btn ghost add-below" onClick={addRow}><Icon name="plus" /> Add {cfg.noun}</button>
 
       {colsOpen && (
@@ -287,6 +323,9 @@ export default function Spreadsheet() {
           </label>
         </Modal>
       )}
+
+      {merging && <MergeSkills skills={merging} onClose={() => setMerging(null)}
+        onMerged={(id) => { setMerging(null); setPicked([]); playRow(id); }} />}
 
       {del && (
         <Confirm text={`Delete ${del.id} “${del.name}”? This also removes it from athletes’ workouts.${cfg.noun === 'challenge' ? (isKept(del) ? ' It will be deleted for good, with its video link.' : ' The skill and its video stay in the main library under “Kept in main library”.') : ''}`}

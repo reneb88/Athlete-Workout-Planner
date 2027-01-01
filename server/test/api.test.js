@@ -419,3 +419,46 @@ test('Encycropedia videos never replace the main (first) video; new tricks wait 
   assert.deepEqual(b.getSkill('S069').extra_videos, w.extra_videos);
   assert.equal(b.getSkill('S069').video_url, 'https://vimeo.com/111');
 });
+
+test('merging duplicates keeps every video and everything that used them', async () => {
+  const s = await fresh();
+  const mk = (o) => s.createSkill({ category: 'Manipulation', subcategory: 'Turns', family: 'Merge fam', ...o }).id;
+  const a = mk({ name: '180 X', video_url: 'https://vimeo.com/111' });
+  const b = mk({ name: '180 X (older video)', video_url: 'https://player.vimeo.com/video/222', ijru_level: '0.5', teaching_notes: 'Turn early', extra_videos: [{ label: 'Same', url: 'https://player.vimeo.com/video/111' }] });
+  const c = mk({ name: 'After', prerequisites: [b, a] });
+  const o = s.createSkill({ category: 'Power', family: 'Other fam', name: 'Before', next_skill: b }).id;
+  const combo = s.createCombo({ name: 'K', checkpoints: [b], notes: `@${b} | 180 X\nFreeze` });
+  s.saveWorkout('A01', { skill_ids: [b] });
+  s.setProgress('A01', 'skill', b, true);
+  s.saveWorkout('A02', { skill_ids: [a, b] });
+  s.saveNote('A01', { kind: 'routine', title: 'R', notes: `@${b} | 180 X`, skill_id: b });
+  s.createTemplate({ name: 'T', skill_ids: [a, b] });
+
+  const before = JSON.stringify(s.snapshot());
+  const p = s.mergeSkills({ keep: a, ids: [a, b], preview: true });
+  assert.equal(JSON.stringify(s.snapshot()), before); // a preview changes nothing
+  assert.deepEqual(p.videos, [{ label: '', url: 'https://vimeo.com/111' }, { label: 'Older video', url: 'https://player.vimeo.com/video/222' }]);
+  assert.equal(p.athletes, 2);
+
+  // the coach's order is used, and a video left out of it is still kept
+  const m = s.mergeSkills({ keep: a, ids: [a, b], videos: [{ label: 'Old', url: 'https://player.vimeo.com/video/222' }] });
+  assert.equal(m.video_url, 'https://player.vimeo.com/video/222');
+  assert.deepEqual(m.extra_videos, [{ label: '', url: 'https://vimeo.com/111' }]);
+  assert.equal(m.ijru_level, '0.5');
+  assert.equal(m.teaching_notes, 'Turn early');
+  assert.equal(s.getSkill(b), undefined);
+  assert.deepEqual(s.getSkill(c).prerequisites, [a]);
+  assert.equal(s.getSkill(c).sequence, 2);
+  assert.equal(s.getSkill(o).next_skill, a);
+  assert.deepEqual(s.getCombo(combo.id).checkpoints, [a]);
+  assert.equal(s.getCombo(combo.id).notes, `@${a} | 180 X\nFreeze`);
+  const w = s.getWorkout('A01');
+  assert.deepEqual(w.skill_ids, [a]);
+  assert.deepEqual(w.progress.map((x) => x.item_id), [a]);
+  assert.equal(w.notes[0].skill_id, a);
+  assert.equal(w.notes[0].notes, `@${a} | 180 X`);
+  assert.deepEqual(s.getWorkout('A02').skill_ids, [a]);
+  assert.deepEqual(s.snapshot().templates[0].skill_ids, [a]);
+  assert.throws(() => s.mergeSkills({ keep: a, ids: [a] }), /at least two/);
+  assert.throws(() => s.mergeSkills({ keep: a, ids: ['S9999'] }), /not found/);
+});

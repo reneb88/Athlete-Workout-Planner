@@ -223,6 +223,25 @@ export function openDb(file) {
 const normName = (t) => String(t || '').toLowerCase().replace(/[^a-z0-9#]+/g, ' ').trim();
 /** Family identity: the family name, case-insensitive, regardless of category. */
 const famKey = (name) => String(name || '').trim().toLowerCase();
+/** The same video written two ways (vimeo.com/1 and player.vimeo.com/video/1) is one video; a different start time is a different clip. */
+function videoKey(url) {
+  try {
+    const u = new URL(str(url));
+    const part = ['t', 'start', 'end'].map((k) => u.searchParams.get(k) || '').join(',') + u.hash;
+    const host = u.hostname.replace(/^www\.|^m\./, '');
+    const id = /(^|\.)vimeo\.com$/.test(host) && u.pathname.split('/').find((x) => /^\d+$/.test(x));
+    if (id) return `vimeo:${id}:${part}`;
+    const yt = host === 'youtu.be' ? u.pathname.slice(1) : host === 'youtube.com' ? u.searchParams.get('v') : '';
+    return yt ? `yt:${yt}:${part}` : str(url);
+  } catch { return str(url); }
+}
+/** Label for a merged video: "180 X (older video)" → "Older video"; otherwise the old name when it differs. */
+function mergeLabel(s, keep) {
+  const m = s.name.match(/\(([^()]+)\)\s*$/);
+  const t = m && normName(s.name.slice(0, m.index)) === normName(keep.name.replace(/\([^()]*\)\s*$/, '')) ? m[1].trim() : '';
+  if (t) return t[0].toUpperCase() + t.slice(1);
+  return normName(s.name) === normName(keep.name) ? '' : s.name;
+}
 const lastPart = (ref) => String(ref || '').split(/[|›]/).pop().trim();
 
 function tx(db, fn) {
@@ -444,6 +463,113 @@ class Store {
       this.db.prepare("UPDATE skills SET next_skill = '' WHERE next_skill = ?").run(id);
       this.db.prepare("DELETE FROM progress WHERE item_type = 'skill' AND item_id = ?").run(id);
       return this.db.prepare('DELETE FROM skills WHERE id = ?').run(id).changes > 0;
+    });
+  }
+
+  /**
+   * Merge duplicate skills into one. `keep` stays; every other skill's videos move onto it, blank fields
+   * are filled in, and everything that used the old skills (workouts, progress, combos, notes, templates,
+   * prerequisites, "next trick") now points to `keep`. The old skills are then removed.
+   * With preview = true nothing is changed: it returns what would happen.
+   * `videos` (optional) is the coach's own order and labels; a video left out of it is added back, never lost.
+   */
+  mergeSkills({ keep: keepId, ids = [], name, videos, preview = false } = {}) {
+    const keep = this.getSkill(str(keepId));
+    if (!keep) throw httpError(404, 'The challenge to keep was not found');
+    const oldIds = [...new Set((Array.isArray(ids) ? ids : []).map(str))].filter((id) => id && id !== keep.id);
+    if (!oldIds.length) throw httpError(400, 'Pick at least two challenges to merge');
+    const olds = oldIds.map((id) => {
+      const s = this.getSkill(id);
+      if (!s) throw httpError(404, `Challenge ${id} was not found`);
+      return s;
+    });
+    const d = this.db;
+    const marks = oldIds.map(() => '?').join(',');
+
+    // Videos: the kept skill's own first, then the others, each video once.
+    const all = [];
+    const add = (v) => { if (str(v.url) && !all.some((x) => videoKey(x.url) === videoKey(v.url))) all.push({ label: str(v.label), url: str(v.url) }); };
+    for (const s of [keep, ...olds]) {
+      add({ label: s === keep ? '' : mergeLabel(s, keep), url: s.video_url });
+      for (const v of s.extra_videos) add(v);
+    }
+    let list = all;
+    if (videos !== undefined) {
+      const chosen = parseVideos(videos).filter((v, i, a) => a.findIndex((x) => videoKey(x.url) === videoKey(v.url)) === i);
+      list = [...chosen, ...all.filter((v) => !chosen.some((x) => videoKey(x.url) === videoKey(v.url)))];
+    }
+    const patch = {
+      name: str(name) || keep.name,
+      video_url: list[0]?.url || '',
+      extra_videos: list.slice(1),
+    };
+    // "Instructional video" describes the main video, so it follows that video.
+    const mainOwner = [keep, ...olds].find((s) => s.video_url && list[0] && videoKey(s.video_url) === videoKey(list[0].url));
+    patch.video_kind = mainOwner ? mainOwner.video_kind : '';
+
+    const filled = [];
+    for (const f of ['level', 'target', 'related', 'gif_url', 'source_page', 'required_elements']) {
+      const from = !keep[f] && olds.find((s) => s[f]);
+      if (from) { patch[f] = from[f]; filled.push({ field: f, value: from[f], from: from.id }); }
+    }
+    const lv = !keep.ijru_level && olds.find((s) => s.ijru_level);
+    if (lv) { patch.ijru_level = lv.ijru_level; patch.ijru_source = lv.ijru_source; filled.push({ field: 'ijru_level', value: lv.ijru_level, from: lv.id }); }
+    const nx = !keep.leads_to && !keep.next_skill && olds.find((s) => s.leads_to && famKey(s.leads_to) !== famKey(keep.family));
+    if (nx) { patch.leads_to = nx.leads_to; if (nx.next_skill && nx.next_skill !== keep.id && !oldIds.includes(nx.next_skill)) patch.next_skill = nx.next_skill; filled.push({ field: 'leads_to', value: nx.leads_to, from: nx.id }); }
+    // Written notes are joined together, so no coaching text is lost.
+    for (const f of ['teaching_notes', 'common_mistakes', 'review_notes']) {
+      const parts = [...new Set([keep, ...olds].map((s) => s[f]).filter(Boolean))];
+      if (parts.length && parts.join('\n') !== keep[f]) { patch[f] = parts.join('\n'); filled.push({ field: f, value: patch[f], from: 'joined' }); }
+    }
+    const swap = (list) => [...new Set(list.map((id) => (oldIds.includes(id) ? keep.id : id)))];
+    patch.prerequisites = swap([...keep.prerequisites, ...olds.flatMap((s) => s.prerequisites)]).filter((id) => id !== keep.id);
+
+    if (preview) {
+      const n = (sql) => d.prepare(sql).get(...oldIds).n;
+      return {
+        keep: keep.id, remove: oldIds, name: patch.name, videos: list, filled,
+        athletes: n(`SELECT COUNT(DISTINCT athlete_id) AS n FROM skill_assignments WHERE skill_id IN (${marks})`),
+        combos: n(`SELECT COUNT(DISTINCT combo_id) AS n FROM combo_checkpoints WHERE skill_id IN (${marks})`),
+      };
+    }
+
+    return tx(d, () => {
+      for (const id of oldIds) {
+        // Workouts: keep the earliest date it was given. Progress: done on either one counts as done.
+        d.prepare(`INSERT INTO skill_assignments (athlete_id, skill_id, assigned_at) SELECT athlete_id, ?, assigned_at FROM skill_assignments WHERE skill_id = ?
+          ON CONFLICT(athlete_id, skill_id) DO UPDATE SET assigned_at = min(assigned_at, excluded.assigned_at)`).run(keep.id, id);
+        d.prepare(`INSERT INTO progress (athlete_id, item_type, item_id, completed_at) SELECT athlete_id, 'skill', ?, completed_at FROM progress WHERE item_type = 'skill' AND item_id = ?
+          ON CONFLICT(athlete_id, item_type, item_id) DO UPDATE SET completed_at = min(completed_at, excluded.completed_at)`).run(keep.id, id);
+        d.prepare('INSERT OR IGNORE INTO combo_checkpoints (combo_id, skill_id) SELECT combo_id, ? FROM combo_checkpoints WHERE skill_id = ?').run(keep.id, id);
+        d.prepare('UPDATE athlete_notes SET skill_id = ? WHERE skill_id = ?').run(keep.id, id);
+        d.prepare('UPDATE skills SET next_skill = ? WHERE next_skill = ?').run(keep.id, id);
+      }
+      // Moves in combos and routines are written as "@S010 | 180".
+      for (const t of ['combos', 'athlete_notes']) {
+        for (const r of d.prepare(`SELECT id, notes FROM ${t} WHERE notes LIKE '%@S%'`).all()) {
+          const next = r.notes.replace(/^(\s*@)(S\d+)(?=\s*\|)/gm, (m, at, id) => (oldIds.includes(id) ? at + keep.id : m));
+          if (next !== r.notes) d.prepare(`UPDATE ${t} SET notes = ? WHERE id = ?`).run(next, r.id);
+        }
+      }
+      for (const r of d.prepare("SELECT id, prerequisites FROM skills WHERE prerequisites != '[]'").all()) {
+        const cur = JSON.parse(r.prerequisites);
+        if (cur.some((x) => oldIds.includes(x))) d.prepare('UPDATE skills SET prerequisites = ? WHERE id = ?').run(JSON.stringify(swap(cur).filter((x) => x !== r.id)), r.id);
+      }
+      for (const r of d.prepare('SELECT id, skill_ids FROM templates').all()) {
+        const cur = JSON.parse(r.skill_ids);
+        if (cur.some((x) => oldIds.includes(x))) d.prepare('UPDATE templates SET skill_ids = ? WHERE id = ?').run(JSON.stringify(swap(cur)), r.id);
+      }
+      for (const id of oldIds) {
+        d.prepare("DELETE FROM progress WHERE item_type = 'skill' AND item_id = ?").run(id);
+        d.prepare('DELETE FROM skills WHERE id = ?').run(id);
+      }
+      // A trick can't be the "next trick" of its own family (this can happen once two families are joined up).
+      for (const r of d.prepare('SELECT s.id FROM skills s JOIN skills n ON n.id = s.next_skill WHERE lower(trim(s.family)) = lower(trim(n.family)) AND n.id = ?').all(keep.id)) {
+        d.prepare("UPDATE skills SET next_skill = '' WHERE id = ?").run(r.id);
+      }
+      this.updateSkill(keep.id, patch);
+      this.renumberFamilies();
+      return this.getSkill(keep.id);
     });
   }
 

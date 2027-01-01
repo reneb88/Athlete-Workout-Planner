@@ -67,6 +67,7 @@ export async function createApp({ dbFile, seedFile } = {}) {
   app.post('/api/skills', h((req) => store.createSkill(req.body)));
   app.put('/api/skills/:id', h((req) => store.updateSkill(req.params.id, req.body)));
   app.delete('/api/skills/:id', h((req) => ({ ok: store.deleteSkill(req.params.id) })));
+  app.post('/api/skills/merge', h((req) => store.mergeSkills(req.body || {})));
   app.post('/api/skills/reorder', h((req) => { store.reorderSkills(req.body.ids || []); }));
 
   app.post('/api/athletes', h((req) => store.createAthlete(req.body)));

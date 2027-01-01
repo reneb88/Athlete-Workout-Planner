@@ -86,19 +86,28 @@ export function VideoModal({ url: mainUrl, more, title, note, onClose }) {
         <p className="banner warn small">This is a Vimeo <b>chapter</b> link — the player inside the app can’t jump to chapters, so it starts at 0:00.
           Give this step a start time instead (Library → Set video times, or a link ending in #t=1m30s).</p>
       )}
-      {src ? (
-        isDirectVideo(src)
-          ? <video className="video-frame" src={src} controls autoPlay muted playsInline />
-          : isVimeo(url)
-            ? <VimeoClip key={src} src={src} start={start} end={end} title={title} />
-            : <iframe className="video-frame" src={src} title={title} allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowFullScreen />
-      ) : (
-        <p className="muted">This link can’t be played inside the app.</p>
-      )}
+      <VideoFrame key={url} url={url} title={title} />
       {src && <p className="muted small">Videos start with the sound off. Tap the speaker on the video to hear it.</p>}
       <p><a className="btn ghost" href={shareUrl(url)} target="_blank" rel="noreferrer"><Icon name="link" /> Open video in new tab</a></p>
     </Modal>
   );
+}
+
+/** One video, shaped to fit: portrait videos get a tall player instead of black bars at the sides. */
+export function VideoFrame({ url, title }) {
+  const [ratio, setRatio] = useState(null); // width / height, once known
+  const src = embedUrl(url);
+  if (!src) return <p className="muted">This link can’t be played inside the app.</p>;
+  const { start, end } = splitVideo(url);
+  const shape = { className: `video-frame ${ratio && ratio < 1 ? 'portrait' : ''}`, style: ratio ? { '--ratio': ratio } : undefined };
+  if (isDirectVideo(src)) {
+    return <video {...shape} src={src} controls autoPlay muted playsInline
+      onLoadedMetadata={(e) => { const { videoWidth: w, videoHeight: h } = e.currentTarget; if (w && h) setRatio(w / h); }} />;
+  }
+  if (isVimeo(url)) return <VimeoClip shape={shape} src={src} start={start} end={end} title={title} onRatio={setRatio} />;
+  const short = /youtube\.com\/shorts\//.test(url);
+  return <iframe className={`video-frame ${short ? 'portrait' : ''}`} style={short ? { '--ratio': 9 / 16 } : undefined} src={src} title={title}
+    allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowFullScreen />;
 }
 
 /** Plays a family's instructional video. Left out completely when the family has none. */
@@ -110,7 +119,7 @@ export function InstructionalVideo({ steps, name, onPlay, className = 'btn prima
 }
 
 /** Vimeo player that starts at `start` and pauses at `end` (Vimeo links can't stop on their own). */
-function VimeoClip({ src, start, end, title }) {
+function VimeoClip({ src, start, end, title, shape, onRatio }) {
   const ref = useRef(null);
   useEffect(() => {
     let player;
@@ -118,6 +127,8 @@ function VimeoClip({ src, start, end, title }) {
     import('@vimeo/player').then(({ default: Player }) => {
       if (cancelled || !ref.current) return;
       player = new Player(ref.current);
+      Promise.all([player.getVideoWidth(), player.getVideoHeight()])
+        .then(([w, h]) => { if (!cancelled && w && h) onRatio(w / h); }).catch(() => {});
       if (start) player.setCurrentTime(start).catch(() => {});
       if (end) {
         player.on('timeupdate', ({ seconds }) => {
@@ -126,8 +137,8 @@ function VimeoClip({ src, start, end, title }) {
       }
     });
     return () => { cancelled = true; player?.off?.('timeupdate'); };
-  }, [src, start, end]);
-  return <iframe ref={ref} className="video-frame" src={src} title={title} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen />;
+  }, [src, start, end, onRatio]);
+  return <iframe ref={ref} {...shape} src={src} title={title} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen />;
 }
 
 export function Confirm({ text, confirmLabel = 'Delete', onConfirm, onClose }) {

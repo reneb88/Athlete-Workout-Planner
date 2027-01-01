@@ -21,6 +21,7 @@ export const api = {
   createSkill: (s) => req('POST', '/api/skills', s),
   updateSkill: (id, s) => req('PUT', `/api/skills/${encodeURIComponent(id)}`, s),
   deleteSkill: (id) => req('DELETE', `/api/skills/${encodeURIComponent(id)}`),
+  mergeSkills: (m) => req('POST', '/api/skills/merge', m),
   reorderSkills: (ids) => req('POST', '/api/skills/reorder', { ids }),
   createAthlete: (a) => req('POST', '/api/athletes', a),
   updateAthlete: (id, a) => req('PUT', `/api/athletes/${encodeURIComponent(id)}`, a),

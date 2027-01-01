@@ -354,6 +354,9 @@ export function groupByType(notes, skillById, homes) {
   return out;
 }
 
+/** Every video on a skill, the main one first: [{ label, url }]. */
+export const skillVideos = (s) => [{ label: '', url: s?.video_url }, ...(s?.extra_videos || [])].filter((v) => v.url);
+
 /** Difficulty 1–5 (stored in the skill's "level"); null when not rated. */
 export const difficulty = (s) => { const n = parseInt(s?.level, 10); return n >= 1 && n <= 5 ? n : null; };
 export const stars = (n) => (n ? '★'.repeat(n) : '');
