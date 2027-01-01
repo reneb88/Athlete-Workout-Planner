@@ -24,6 +24,7 @@ const SKILL_COLS = [
   { key: 'gif_url', label: 'GIF', w: 170, hide: true },
   { key: 'level', label: 'Difficulty (1–5)', w: 110 },
   { key: 'ijru_level', label: 'IJRU level', w: 90 },
+  { key: 'badge', label: 'Badge', w: 84, options: ['', '1', '2', '3', '4', '5'] },
   { key: 'prerequisites', label: 'Prerequisites (IDs)', w: 140, list: true, hide: true },
   { key: 'related', label: 'Related manipulation', w: 170, hide: true },
   { key: 'teaching_notes', label: 'Teaching notes', w: 240, hide: true },
@@ -248,9 +249,9 @@ export default function Spreadsheet() {
                         <FamilySelect className="" value={v} skills={skills} exclude={row.family}
                           label={`${col.label} for ${row.id}`} onChange={(val) => commit(row, col, val)} />
                       ) : col.options ? (
-                        <select value={v} onChange={(e) => commit(row, col, e.target.value)} aria-label={col.label}>
+                        <select value={v} onChange={(e) => commit(row, col, e.target.value)} aria-label={col.key === 'badge' ? `Badge for ${row.id}` : col.label}>
                           {!col.options.includes(v) && <option value={v}>{v}</option>}
-                          {col.options.map((o) => <option key={o} value={o}>{o}</option>)}
+                          {col.options.map((o) => <option key={o} value={o}>{o || '–'}</option>)}
                         </select>
                       ) : (
                         <input

@@ -354,6 +354,17 @@ export function groupByType(notes, skillById, homes) {
   return out;
 }
 
+/** The five badges with their tricks, and how far along someone is (`doneIds` = finished skill IDs). */
+export function badgeStatus(skills, badges = [], doneIds = []) {
+  const done = new Set(doneIds);
+  return badges.map((b, i) => {
+    const tricks = skills.filter((s) => s.badge === String(i + 1));
+    const need = b.need > 0 ? Math.min(b.need, tricks.length) : tricks.length;
+    const got = tricks.filter((s) => done.has(s.id)).length;
+    return { n: i + 1, name: b.name, tricks, need, got, earned: need > 0 && got >= need };
+  });
+}
+
 /** Every video on a skill, the main one first: [{ label, url }]. */
 export const skillVideos = (s) => [{ label: '', url: s?.video_url }, ...(s?.extra_videos || [])].filter((v) => v.url);
 

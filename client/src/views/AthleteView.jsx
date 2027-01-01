@@ -7,6 +7,7 @@ import { exportPdf } from '../pdf.js';
 import { PrintSheet } from '../printing.jsx';
 import SkillPicker from '../SkillPicker.jsx';
 import { PickOrNew } from './Library.jsx';
+import { BadgeBoard } from '../BadgeBoard.jsx';
 import ExploreSkills from './ExploreSkills.jsx';
 
 export default function AthleteView({ athleteId, publicToken, initial }) {
@@ -117,6 +118,10 @@ export default function AthleteView({ athleteId, publicToken, initial }) {
           </div>
         </div>
       </div>
+
+      {!exploring && <BadgeBoard skills={app.skills} badges={app.settings?.badges} collapsible onPlay={setVideo}
+        doneIds={w.progress.filter((p) => p.item_type === 'skill').map((p) => p.item_id)}
+        onToggle={readOnly ? null : (id, on) => toggle('skill', id, on)} />}
 
       {total === 0 && !exploring && (readOnly ? <Empty title="Your list is on its way">Your coach is still picking your skills.</Empty>
         : <Empty title="Nothing assigned yet">Use the Workout Designer to assign challenges to {athlete.name}.</Empty>)}
@@ -254,7 +259,7 @@ function VideoBoard({ onNext, skills, all, combos, onPlay, skillById, fresh = ne
                 {f.skills.map((s) => (
                   <li key={s.id} data-skill={s.id}>
                     {s.video_url && s.video_url !== familyVideoUrl(steps)
-                      ? <button className="vb-play" onClick={() => onPlay({ url: s.video_url, title: skillLabel(s) })} aria-label={`Watch ${skillLabel(s)}`}><Icon name="play" size={18} /></button>
+                      ? <button className="vb-play" onClick={() => onPlay({ url: s.video_url, more: s.extra_videos, title: skillLabel(s) })} aria-label={`Watch ${skillLabel(s)}`}><Icon name="play" size={18} /></button>
                       : <span className="vb-play none" title="Video coming soon"><Icon name="play" size={18} /></span>}
                     <span className="grow">{s.name}{s.target && <span className="target">{s.target}</span>}{isVariant(s, f) && <span className="tag variant">{s.subcategory || s.category}</span>}{fresh.has(`skill:${s.id}`) && <span className="tag new-tag">NEW</span>}
                       {isHowTo(s) && s.video_url && s.video_url !== familyVideoUrl(steps) && <small className="howto-tag"> {HOWTO}</small>}

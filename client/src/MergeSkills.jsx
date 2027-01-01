@@ -3,7 +3,7 @@ import { api } from './api.js';
 import { Field, Icon, Modal, useApp } from './components.jsx';
 import { embedUrl, isDirectVideo, skillLabel, skillVideos } from './util.js';
 
-const FIELD_NAMES = { level: 'Difficulty', ijru_level: 'IJRU level', target: 'Target', related: 'Related manipulation', gif_url: 'GIF', source_page: 'Source page',
+const FIELD_NAMES = { badge: 'Badge', level: 'Difficulty', ijru_level: 'IJRU level', target: 'Target', related: 'Related manipulation', gif_url: 'GIF', source_page: 'Source page',
   required_elements: 'Required element', leads_to: 'Next trick', teaching_notes: 'Teaching notes', common_mistakes: 'Common mistakes', review_notes: 'Review notes' };
 
 /** A video that waits for a tap, so several can sit next to each other. */

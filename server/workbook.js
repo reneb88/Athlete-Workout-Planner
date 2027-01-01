@@ -63,6 +63,7 @@ const SKILL_ALIASES = {
   film_assignee: ['Film assigned to', 'Filmed by'],
   film_note: ['Film note', 'Filming note'],
   ijru_level: ['IJRU level', 'IJRU level (Encycropedia)', 'Encycropedia level'],
+  badge: ['Badge'],
   extra_videos: ['More videos', 'Extra videos'],
 };
 
@@ -192,6 +193,7 @@ export async function buildWorkbook(store) {
     { header: 'GIF', key: 'gif_url', width: 40 },
     { header: 'Video type', key: 'video_kind', width: 12 },
     { header: 'More videos', key: 'extra_videos', width: 50 },
+    { header: 'Badge', key: 'badge', width: 8 },
   ];
   for (const s of snap.skills) lib.addRow({ ...s, extra_videos: s.extra_videos.map((v) => (v.label ? `${v.label}: ${v.url}` : v.url)).join('; '), prerequisites: s.prerequisites.join(', '), leads_to: s.leads_to ? s.leads_to.split('|').join(' › ') : '' });
   styleHeader(lib);

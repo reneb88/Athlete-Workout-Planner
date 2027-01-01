@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS skills (
   ijru_level TEXT NOT NULL DEFAULT '',
   ijru_source TEXT NOT NULL DEFAULT '',
   next_skill TEXT NOT NULL DEFAULT '',
+  badge TEXT NOT NULL DEFAULT '',
   sort_order INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -132,8 +133,17 @@ CREATE TABLE IF NOT EXISTS templates (
 const SKILL_FIELDS = ['category', 'subcategory', 'family', 'name', 'level', 'sequence', 'target',
   'prerequisites', 'related', 'video_url', 'teaching_notes', 'common_mistakes', 'source_page',
   'review_notes', 'leads_to', 'required_elements', 'film_status', 'film_assignee', 'film_note', 'gif_url', 'video_kind', 'ijru_level', 'ijru_source', 'next_skill', 'sort_order',
-  'extra_videos'];
+  'extra_videos', 'badge'];
 
+/** Five level-up badges. `need` = how many of its tricks earn it (0 = all of them). */
+export const DEFAULT_BADGES = [
+  { name: 'Starter', need: 0 }, { name: 'Mover', need: 0 }, { name: 'Trickster', need: 0 }, { name: 'Powerhouse', need: 0 }, { name: 'Rope Master', need: 5 },
+];
+/** First pick of tricks for each badge (IJRU level 0, 0.5, 1, 2, 3). The coach changes them in the Sheet. */
+const BADGE_DRAFT = [
+  'S001 S005 S806 S807 S808 S809 S810 S811 S814 S815', 'S136 S141 S261 S199 S204 S168 S010 S016 S022 S184',
+  'S071 S957 S296 S209 S110 S102 S225 S058 S094 S973', 'S215 S220 S896 S235 S419 S052 S213 S328 S095 S688',
+  'S218 S223 S483 S284 S370 S503 S433 S913 S874 S666'];
 const str = (v) => (v === null || v === undefined ? '' : String(v).trim());
 
 /** Official required-element categories (competition rules), separate from the teaching categories. */
@@ -195,7 +205,7 @@ export function openDb(file) {
   }
   // Migrations: add columns that newer versions use.
   for (const [table, col] of [['skills', 'required_elements'], ['skills', 'film_status'], ['skills', 'film_assignee'], ['skills', 'film_note'],
-    ['combos', 'film_status'], ['combos', 'film_assignee'], ['combos', 'film_note'], ['athletes', 'view_style'], ['skills', 'gif_url'], ['skills', 'video_kind'], ['skills', 'ijru_level'], ['skills', 'ijru_source'], ['skills', 'next_skill'], ['athletes', 'last_printed_at'], ['athlete_notes', 'combo_id'], ['athletes', 'share_token'], ['athlete_notes', 'skill_id']]) {
+    ['combos', 'film_status'], ['combos', 'film_assignee'], ['combos', 'film_note'], ['athletes', 'view_style'], ['skills', 'gif_url'], ['skills', 'video_kind'], ['skills', 'ijru_level'], ['skills', 'ijru_source'], ['skills', 'next_skill'], ['skills', 'badge'], ['athletes', 'last_printed_at'], ['athlete_notes', 'combo_id'], ['athletes', 'share_token'], ['athlete_notes', 'skill_id']]) {
     if (!db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === col)) {
       db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`);
     }
@@ -211,6 +221,12 @@ export function openDb(file) {
   if (!db.prepare("SELECT 1 FROM settings WHERE key = 'autolink_try_v1'").get()) {
     store.autoLinkTry();
     db.prepare("INSERT INTO settings (key, value) VALUES ('autolink_try_v1', '1')").run();
+  }
+  // One time: give the first tricks their badges (only ones with a competition level of 3 or less).
+  if (!db.prepare("SELECT 1 FROM settings WHERE key = 'badges_v1'").get() && !store.isEmpty()) {
+    const set = db.prepare("UPDATE skills SET badge = ? WHERE id = ? AND badge = '' AND ijru_level != '' AND CAST(ijru_level AS REAL) <= 3");
+    BADGE_DRAFT.forEach((ids, i) => ids.split(' ').forEach((id) => set.run(String(i + 1), id)));
+    db.prepare("INSERT INTO settings (key, value) VALUES ('badges_v1', '1')").run();
   }
   // One time: a skill family is one progression across categories (same family name = same family).
   if (!db.prepare("SELECT 1 FROM settings WHERE key = 'family_v2'").get()) {
@@ -283,6 +299,8 @@ export function normalizeSkill(input) {
     const t = str(s.ijru_level).match(/\d+(\.\d+)?/);
     s.ijru_level = t ? String(Number(t[0])) : '';
   }
+  // Level-up badge this trick counts toward: 1–5, or blank
+  if ('badge' in s) s.badge = str(s.badge).match(/^[1-5](?=\D|$)/)?.[0] || '';
   if ('next_skill' in s) s.next_skill = str(s.next_skill);
   if ('ijru_source' in s) s.ijru_source = str(s.ijru_source);
   if ('extra_videos' in s) s.extra_videos = JSON.stringify(parseVideos(s.extra_videos));
@@ -327,6 +345,9 @@ class Store {
         combo_ids: JSON.parse(t.combo_ids),
         dismissed_ids: JSON.parse(t.dismissed_ids),
       })),
+      // badge tricks each athlete has finished
+      badgeDone: d.prepare("SELECT p.athlete_id, p.item_id FROM progress p JOIN skills s ON s.id = p.item_id WHERE p.item_type = 'skill' AND s.badge != ''").all()
+        .reduce((m, r) => { (m[r.athlete_id] ||= []).push(r.item_id); return m; }, {}),
       // how many athletes have each skill — used to prioritise filming
       skillUse: Object.fromEntries(d.prepare('SELECT skill_id, COUNT(*) AS n FROM skill_assignments GROUP BY skill_id').all()
         .map((r) => [r.skill_id, r.n])),
@@ -455,7 +476,7 @@ class Store {
         this.db.prepare("UPDATE skills SET next_skill = '' WHERE next_skill = ?").run(id);
         this.db.prepare("DELETE FROM progress WHERE item_type = 'skill' AND item_id = ?").run(id);
         this.db.prepare('DELETE FROM skill_assignments WHERE skill_id = ?').run(id);
-        this.updateSkill(id, { subcategory: KEPT_SUBCATEGORY, family: KEPT_FAMILY, leads_to: '', next_skill: '' });
+        this.updateSkill(id, { subcategory: KEPT_SUBCATEGORY, family: KEPT_FAMILY, leads_to: '', next_skill: '', badge: '' });
         return true;
       });
     }
@@ -508,7 +529,7 @@ class Store {
     patch.video_kind = mainOwner ? mainOwner.video_kind : '';
 
     const filled = [];
-    for (const f of ['level', 'target', 'related', 'gif_url', 'source_page', 'required_elements']) {
+    for (const f of ['level', 'target', 'related', 'gif_url', 'source_page', 'required_elements', 'badge']) {
       const from = !keep[f] && olds.find((s) => s[f]);
       if (from) { patch[f] = from[f]; filled.push({ field: f, value: from[f], from: from.id }); }
     }
@@ -638,7 +659,8 @@ class Store {
   // ---------- Settings ----------
   getSettings() {
     const rows = this.db.prepare("SELECT key, value FROM settings WHERE key LIKE 'app.%'").all();
-    const s = { videoBoardAge: 13 };
+    const s = { videoBoardAge: 13, badges: DEFAULT_BADGES };
+    for (const r of rows) if (r.key === 'app.badges') s.badges = JSON.parse(r.value);
     for (const r of rows) if (r.key === 'app.videoBoardAge') s.videoBoardAge = Number(r.value) || 0;
     return s;
   }
@@ -647,6 +669,14 @@ class Store {
     if ('videoBoardAge' in input) {
       const n = Math.max(0, Math.min(99, Number(input.videoBoardAge) || 0));
       this.db.prepare("INSERT INTO settings (key, value) VALUES ('app.videoBoardAge', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(String(n));
+    }
+    if (Array.isArray(input.badges)) {
+      const cur = this.getSettings().badges;
+      const badges = DEFAULT_BADGES.map((_, i) => ({
+        name: str(input.badges[i]?.name) || cur[i].name,
+        need: Math.max(0, Math.min(999, Math.round(Number(input.badges[i]?.need) || 0))),
+      }));
+      this.db.prepare("INSERT INTO settings (key, value) VALUES ('app.badges', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(JSON.stringify(badges));
     }
     return this.getSettings();
   }

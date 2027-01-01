@@ -462,3 +462,26 @@ test('merging duplicates keeps every video and everything that used them', async
   assert.throws(() => s.mergeSkills({ keep: a, ids: [a] }), /at least two/);
   assert.throws(() => s.mergeSkills({ keep: a, ids: ['S9999'] }), /not found/);
 });
+
+test('badges: tricks, settings, progress, and the spreadsheet column', async () => {
+  const s = await fresh();
+  s.updateSkill('S001', { badge: '1' });
+  s.updateSkill('S002', { badge: '7' });
+  assert.equal(s.getSkill('S001').badge, '1');
+  assert.equal(s.getSkill('S002').badge, '');
+  s.setProgress('A01', 'skill', 'S001', true);
+  s.setProgress('A01', 'skill', 'S002', true);
+  assert.deepEqual(s.snapshot().badgeDone, { A01: ['S001'] });
+  assert.equal(s.getSettings().badges.length, 5);
+  assert.equal(s.getSettings().badges[4].need, 5);
+  s.setSettings({ badges: [{ name: 'Hopper', need: 3 }, { name: '' }] });
+  assert.deepEqual(s.getSettings().badges[0], { name: 'Hopper', need: 3 });
+  assert.equal(s.getSettings().badges[1].name, 'Mover');
+  const back = openDb(':memory:');
+  back.importData(await parseWorkbook(await buildWorkbook(s)));
+  assert.equal(back.getSkill('S001').badge, '1');
+  const dup = s.createSkill({ category: 'Manipulation', family: 'Double bounce', name: 'Copy' }).id;
+  assert.equal(s.mergeSkills({ keep: dup, ids: [dup, 'S001'] }).badge, '1');
+  s.deleteSkill(dup);
+  assert.equal(s.getSkill(dup).badge, '');
+});

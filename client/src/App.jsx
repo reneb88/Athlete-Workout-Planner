@@ -12,6 +12,7 @@ import Spreadsheet from './views/Spreadsheet.jsx';
 import Login from './views/Login.jsx';
 import ToPlace from './views/ToPlace.jsx';
 import Filming from './views/Filming.jsx';
+import Badges from './views/Badges.jsx';
 import PublicAthlete from './views/PublicAthlete.jsx';
 
 const NAV = [
@@ -23,6 +24,7 @@ const NAV = [
   { id: 'sheet', label: 'Spreadsheet', short: 'Sheet' },
   { id: 'film', label: 'Film list', short: 'Film' },
   { id: 'athletes', label: 'Athletes', short: 'Athletes' },
+  { id: 'badges', label: 'Badges', short: 'Badges' },
   { id: 'data', label: 'Import/Export', short: 'Data' },
 ];
 
@@ -138,8 +140,9 @@ export default function App() {
             {route.page === 'print' && <PrintCenter initial={route.arg} key={route.arg || 'print'} />}
             {route.page === 'sheet' && <Spreadsheet />}
             {route.page === 'film' && <Filming />}
+            {route.page === 'badges' && <Badges initial={route.arg} />}
             {route.page === 'place' && <ToPlace />}
-            {!['designer', 'library', 'combos', 'athletes', 'athlete', 'data', 'print', 'sheet', 'film', 'place'].includes(route.page) && <Designer />}
+            {!['designer', 'library', 'combos', 'athletes', 'athlete', 'data', 'print', 'sheet', 'film', 'place', 'badges'].includes(route.page) && <Designer />}
           </AppCtx.Provider>
         )}
       </main>
