@@ -590,6 +590,32 @@ button.tag.next { border: 0; font: inherit; font-size: 12.5px; font-weight: 600;
   .ps-combo, .ps-note { padding-left: 16px; }
   .print-preview { display: block; }
   .print-sheet + .print-sheet { break-before: page; }
+  /* Badge sheet: one letter page per athlete */
+  .page:has(> .badge-sheet) > :not(.badge-sheet) { display: none !important; }
+  .print-sheet.badge-sheet { font-size: 10.5pt; line-height: 1.25; }
+  .badge-sheet .ps-head { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .bs-name i { border-color: #fff !important; }
+  .badge-sheet .ps-who h1 { font-size: 15pt; }
+  .badge-sheet .ps-brand img { width: 32px; height: 32px; }
+  .bs-name { font-size: 11pt !important; }
+  .badge-sheet i { display: inline-block; border-bottom: 1px solid #000; width: 58mm; height: 1em; }
+  .bs-intro { display: flex; align-items: center; gap: 6mm; margin: 2mm 0 2.5mm; }
+  .bs-intro p { flex: 1; margin: 0; }
+  .bs-badge.wide { position: relative; }
+  .bs-qr { position: absolute; right: 3mm; top: 3mm; display: flex; flex-direction: column; align-items: center; width: 24mm; text-align: center; }
+  .bs-qr small { font-size: 7pt; }
+  .bs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; }
+  .bs-badge { border: 1.2px solid #94a3b8; border-radius: 3mm; padding: 2.5mm 3.5mm; break-inside: avoid; }
+  .bs-badge.wide { grid-column: 1 / -1; }
+  .bs-badge.wide ul { columns: 2; column-gap: 8mm; }
+  .bs-top { display: flex; align-items: center; gap: 3mm; }
+  .bs-top .medal { width: 12mm; flex: none; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .bs-top h2 { font-size: 13pt; }
+  .bs-badge ul { list-style: none; margin: 1.5mm 0 2mm; padding: 0; }
+  .bs-badge li { display: flex; align-items: center; gap: 2.5mm; padding: .35mm 0; break-inside: avoid; }
+  .badge-sheet .ps-box { width: 13px; height: 13px; flex: none; }
+  .bs-sign { margin: 0; font-size: 9pt; }
+  .badge-sheet .bs-sign i { width: 32mm; } .badge-sheet .bs-sign i.short { width: 17mm; }
   .film-print { display: block; font-size: 9pt; }
   .film-print h1 { font-size: 14pt; }
   .film-print table { width: 100%; border-collapse: collapse; margin-top: 6px; }
