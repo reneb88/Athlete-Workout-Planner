@@ -563,11 +563,12 @@ button.tag.next { border: 0; font: inherit; font-size: 12.5px; font-weight: 600;
 .print-sheet .ps-fam { margin-top: 8px; }
 @media (max-width: 640px) { .print-sheet .ps-cat { column-count: 1; } }
 @media print {
-  @page { size: letter; margin: 12mm; }
+  /* Half the margin is on the page and half on the sheet, so it still fits when the printer's margins are set to None. */
+  @page { size: letter; margin: 6mm; }
   body { background: #fff; font-size: 11pt; }
   .no-print, .topbar, .toasts, .modal-back { display: none !important; }
   .main { padding: 0; max-width: none; }
-  .print-sheet, .print-preview .print-sheet { display: block; box-shadow: none; padding: 0; max-width: none; min-height: 0; font-size: 9pt; border-radius: 0; }
+  .print-sheet, .print-preview .print-sheet { display: block; box-shadow: none; padding: 6mm; -webkit-box-decoration-break: clone; box-decoration-break: clone; max-width: none; min-height: 0; font-size: 9pt; border-radius: 0; }
   /* Compact, paper-saving checklist */
   .ps-head { padding: 6px 10px; border-bottom-width: 3px; }
   .ps-brand img { width: 24px; height: 24px; }
@@ -581,9 +582,16 @@ button.tag.next { border: 0; font: inherit; font-size: 12.5px; font-weight: 600;
   .ps-box { width: 10px; height: 10px; border-width: 1.2px; }
   /* Paper: a QR code replaces the tap-to-play link */
   .print-sheet .ps-link:has(+ .ps-scan) { display: none; }
-  .print-sheet .ps-cat li:has(> .ps-scan) { position: relative; min-height: 17.5mm; padding-right: 21mm; align-content: center; break-inside: avoid; }
-  .print-sheet .ps-fam h3:has(> .ps-scan), .print-sheet .ps-note-block:has(> .ps-scan) { min-height: 17.5mm; }
-  .print-sheet .ps-scan { display: flex; flex-direction: column; align-items: center; float: right; width: 20mm; font-weight: 400; line-height: 1.1; text-align: center; }
+  .print-sheet .ps-cat li:has(> .ps-scan) { position: relative; min-height: 16.8mm; padding-right: 19mm; align-content: center; }
+  .print-sheet .ps-note-block:has(> .ps-scan) { min-height: 15.5mm; }
+  .print-sheet .ps-scan .ps-qr { width: 12.5mm; height: 12.5mm; }
+  /* Fill the page: a family may continue in the next column, but never split a trick or strand a heading. */
+  .print-sheet .ps-fam { break-inside: auto; }
+  .print-sheet .ps-fam::after { content: ''; display: block; clear: both; }
+  .print-sheet .ps-fam h3 { break-after: avoid; }
+  .print-sheet .ps-cat li { break-inside: avoid; }
+  .print-sheet .ps-cat li > .ps-box + span { flex: 1 1 0; min-width: 0; }
+  .print-sheet .ps-scan { display: flex; flex-direction: column; align-items: center; float: right; width: 18mm; font-weight: 400; line-height: 1.1; text-align: center; }
   .print-sheet .ps-cat li > .ps-scan { position: absolute; right: 0; top: .8mm; float: none; }
   .print-sheet .ps-scan small { font-size: 6pt; color: #333; }
   .ps-box.on::after { font-size: 10px; top: -3px; left: 0; }
@@ -591,6 +599,7 @@ button.tag.next { border: 0; font: inherit; font-size: 12.5px; font-weight: 600;
   .print-preview { display: block; }
   .print-sheet + .print-sheet { break-before: page; }
   /* Badge sheet: one letter page per athlete */
+  .page.welcome { max-width: none; }
   .page:has(> .badge-sheet) > :not(.badge-sheet) { display: none !important; }
   .print-sheet.badge-sheet { font-size: 10.5pt; line-height: 1.25; }
   .badge-sheet .ps-head { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
@@ -601,9 +610,6 @@ button.tag.next { border: 0; font: inherit; font-size: 12.5px; font-weight: 600;
   .badge-sheet i { display: inline-block; border-bottom: 1px solid #000; width: 58mm; height: 1em; }
   .bs-intro { display: flex; align-items: center; gap: 6mm; margin: 2mm 0 2.5mm; }
   .bs-intro p { flex: 1; margin: 0; }
-  .bs-badge.wide { position: relative; }
-  .bs-qr { position: absolute; right: 3mm; top: 3mm; display: flex; flex-direction: column; align-items: center; width: 24mm; text-align: center; }
-  .bs-qr small { font-size: 7pt; }
   .bs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; }
   .bs-badge { border: 1.2px solid #94a3b8; border-radius: 3mm; padding: 2.5mm 3.5mm; break-inside: avoid; }
   .bs-badge.wide { grid-column: 1 / -1; }
@@ -615,8 +621,18 @@ button.tag.next { border: 0; font: inherit; font-size: 12.5px; font-weight: 600;
   .bs-badge li { display: flex; align-items: center; gap: 2.5mm; padding: .35mm 0; break-inside: avoid; }
   .badge-sheet .ps-box { width: 13px; height: 13px; flex: none; }
   .bs-sign { margin: 0; font-size: 9pt; }
+  /* With video codes: full-width badges, two on the front and three on the back */
+  .with-qr .bs-badge { grid-column: 1 / -1; padding: 2mm 3.5mm; }
+  .with-qr .bs-badge:nth-child(3) { break-before: page; }
+  .with-qr .bs-badge ul { columns: 2; column-gap: 8mm; margin: .5mm 0 1mm; }
+  .with-qr .bs-badge { position: relative; }
+  .with-qr .bs-sign { position: absolute; right: 3.5mm; top: 5mm; }
+  .with-qr .bs-badge li { height: 12.4mm; padding: 0; border-bottom: 1px solid #e5e7eb; }
+  .with-qr .bs-badge li > span:nth-child(2) { flex: 1; min-width: 0; }
+  .with-qr .ps-qr { width: 12mm; height: 12mm; flex: none; }
+  .with-qr .bs-top .medal { width: 10mm; }
   .badge-sheet .bs-sign i { width: 32mm; } .badge-sheet .bs-sign i.short { width: 17mm; }
-  .film-print { display: block; font-size: 9pt; }
+  .film-print { display: block; font-size: 9pt; padding: 6mm; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
   .film-print h1 { font-size: 14pt; }
   .film-print table { width: 100%; border-collapse: collapse; margin-top: 6px; }
   .film-print th, .film-print td { border-bottom: 1px solid #ccc; padding: 3px 5px; text-align: left; vertical-align: top; }
@@ -692,6 +708,21 @@ button.tag.next { border: 0; font: inherit; font-size: 12.5px; font-weight: 600;
 .merge-videos li input { flex: 1 1 160px; min-width: 0; }
 .merge-url { flex: 1 1 120px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .merge-notes { margin: 14px 0 0; padding-left: 20px; }
+
+/* ---------- Athlete's welcome page ---------- */
+.welcome { max-width: 860px; margin: 0 auto; }
+.welcome-head { text-align: center; padding: 26px 10px 20px; }
+.welcome-head h1 { font-size: 44px; }
+.welcome-head p { font-size: 19px; color: var(--ink-2); }
+.welcome-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 16px; }
+.welcome-cols .card { display: flex; flex-direction: column; gap: 10px; padding: 22px; }
+.welcome-cols h2 { font-size: 26px; }
+.welcome-cols p { margin: 0; flex: 1; }
+.welcome-cols .btn { width: 100%; justify-content: center; }
+.welcome-medals { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 26px 0; }
+.welcome-medals .medal { width: 56px; }
+.welcome-medals p { flex-basis: 100%; text-align: center; font-weight: 600; }
+@media (max-width: 640px) { .welcome-head { padding: 14px 4px; } .welcome-head h1 { font-size: 34px; } }
 
 /* ---------- Badges ---------- */
 .badge-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }

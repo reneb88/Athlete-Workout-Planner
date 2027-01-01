@@ -2,12 +2,16 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../api.js';
 import { AppCtx, Icon } from '../components.jsx';
 import AthleteView from './AthleteView.jsx';
+import Welcome from './Welcome.jsx';
 
 /** What an athlete sees through their private link — no coach password, only their own page. */
 export default function PublicAthlete({ token }) {
   const [v, setV] = useState(null);
   const [err, setErr] = useState('');
   const [toasts, setToasts] = useState([]);
+  const [started, setStarted] = useState(false); // false = the welcome page
+  // Going back to the welcome page loads the latest progress, so a printed sheet is up to date.
+  const goHome = () => { setStarted(false); window.scrollTo(0, 0); api.publicView(token).then(setV).catch(() => {}); };
   useEffect(() => { api.publicView(token).then(setV).catch((e) => setErr(e.message)); }, [token]);
   const toast = useCallback((msg, tone = 'ok') => {
     const id = Math.random();
@@ -27,13 +31,15 @@ export default function PublicAthlete({ token }) {
       <header className="topbar no-print">
         <span className="brand"><span className="brand-mark"><img src="/icon.svg" alt="" /></span>
           <span className="brand-text"><strong>ROPEWORKS</strong><small>Training Studio</small></span></span>
+        {started && <button className="signout push" onClick={goHome}>Welcome page</button>}
       </header>
       <main className="main">
         {err && <div className="banner err">{err}</div>}
         {!v && !err && <div className="loading">Loading…</div>}
         {ctx && (
           <AppCtx.Provider value={ctx}>
-            <AthleteView athleteId={v.athlete.id} publicToken={token} initial={v.workout} />
+            {started ? <AthleteView athleteId={v.athlete.id} publicToken={token} initial={v.workout} />
+              : <Welcome athlete={v.athlete} workout={v.workout} onStart={() => { setStarted(true); window.scrollTo(0, 0); }} />}
           </AppCtx.Provider>
         )}
       </main>
