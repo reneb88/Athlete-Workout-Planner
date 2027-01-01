@@ -588,6 +588,8 @@ button.tag.next { border: 0; font: inherit; font-size: 12.5px; font-weight: 600;
   /* Fill the page: a family may continue in the next column, but never split a trick or strand a heading. */
   .print-sheet .ps-fam { break-inside: auto; }
   .print-sheet .ps-fam::after { content: ''; display: block; clear: both; }
+  .print-sheet .ps-scan { break-inside: avoid; }
+  .print-sheet .ps-fam:has(> h3 > .ps-scan) > ul > li:nth-child(-n+2) { break-before: avoid; }
   .print-sheet .ps-fam h3 { break-after: avoid; }
   .print-sheet .ps-cat li { break-inside: avoid; }
   .print-sheet .ps-cat li > .ps-box + span { flex: 1 1 0; min-width: 0; }
