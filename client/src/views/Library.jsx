@@ -7,10 +7,13 @@ import FamilyVideo from '../FamilyVideo.jsx';
 import { duplicateSkill } from '../duplicate.js';
 import { isKept, nextLabel, diffMatch, CATEGORIES, REQUIRED_ELEMENTS, reList, buildTree, buildsOnMap, familyHomes, familyKey, familyName, familySkills, homeOf, isVariant, matchesSearch, skillLabel } from '../util.js';
 
+const subKey = (category, subcategory) => `${category}|${subcategory}`;
+
 export default function Library() {
   const { skills, combos, run, skillById } = useApp();
   const [q, setQ] = useState('');
   const [cat, setCat] = useState('all');
+  const [sub, setSub] = useState('all'); // 'all' or "Category|Subcategory"
   const [flag, setFlag] = useState('all');
   const [diff, setDiff] = useState('any');
   const [editing, setEditing] = useState(null); // skill object or {new defaults}
@@ -29,27 +32,41 @@ export default function Library() {
   }, [combos]);
 
   const homes = useMemo(() => familyHomes(skills), [skills]);
+  // Every subcategory in use, by master category: where families live, and where single steps sit (e.g. Doubles).
+  const subOptions = useMemo(() => {
+    const m = new Map(CATEGORIES.map((c) => [c, new Set()]));
+    [...skills].sort((a, b) => a.sort_order - b.sort_order).forEach((s) => {
+      for (const x of [homeOf(homes, s), s]) if (x?.subcategory) m.get(x.category)?.add(x.subcategory);
+    });
+    return [...m].map(([c, set]) => ({ category: c, subs: [...set] })).filter((g) => g.subs.length && (cat === 'all' || g.category === cat));
+  }, [skills, homes, cat]);
+  // A subcategory shows the whole families that live there, plus any steps filed there from other families.
+  const inSub = (s) => [homeOf(homes, s), s].some((x) => x && subKey(x.category, x.subcategory) === sub);
   const filtered = useMemo(() => skills.filter((s) =>
-    (cat === 'all' || homeOf(homes, s)?.category === cat) && matchesSearch(s, q) && diffMatch(s, diff) &&
+    (sub !== 'all' ? inSub(s) : cat === 'all' || homeOf(homes, s)?.category === cat) && matchesSearch(s, q) && diffMatch(s, diff) &&
     (flag === 'all' || (flag === 'review' && s.review_notes) || (flag === 'video' && s.video_url) ||
-      (flag === 'novideo' && !s.video_url) || (flag === 'combo' && comboBySkill[s.id]) || (flag === 're-any' && reList(s).length) || (flag.startsWith('re:') && reList(s).includes(flag.slice(3))))), [skills, homes, cat, q, flag, comboBySkill, diff]);
+      (flag === 'novideo' && !s.video_url) || (flag === 'combo' && comboBySkill[s.id]) || (flag === 're-any' && reList(s).length) || (flag.startsWith('re:') && reList(s).includes(flag.slice(3))))), [skills, homes, cat, sub, q, flag, comboBySkill, diff]);
   const nodes = useMemo(() => buildTree(filtered, skills).filter((c) => c.subs.length), [filtered, skills]);
   const az = useMemo(() => [...filtered].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })), [filtered]);
   const searching = q.trim() || flag !== 'all' || diff !== 'any';
   const isOpen = (k) => searching || tree.isOpen(k);
+  // With a subcategory picked, its sections open by themselves and the families can still be opened one by one.
+  const sectionOpen = (k) => sub !== 'all' || isOpen(k);
+  // Steps can only be reordered when the whole family is showing.
+  const canOrder = (f) => !searching && (sub === 'all' || f.skills.length === familySkills(skills, f.name).length);
 
   const allKeys = nodes.flatMap((c) => [c.key, ...c.subs.flatMap((s) => [s.key, ...s.families.map((f) => f.key)])]);
 
   // Follow a "Next" link: clear the filters, open that family and show it.
   const [jump, setJump] = useState(null);
-  const goNext = (sk) => { setQ(''); setCat('all'); setFlag('all'); setDiff('any'); setJump({ fam: familyName(sk.leads_to).toLowerCase(), id: sk.next_skill }); };
+  const goNext = (sk) => { setQ(''); setCat('all'); setSub('all'); setFlag('all'); setDiff('any'); setJump({ fam: familyName(sk.leads_to).toLowerCase(), id: sk.next_skill }); };
   useEffect(() => {
-    if (!jump || searching || cat !== 'all') return;
+    if (!jump || searching || cat !== 'all' || sub !== 'all') return;
     for (const c of nodes) for (const s of c.subs) for (const f of s.families) if (f.name.toLowerCase() === jump.fam) tree.setMany([c.key, s.key, f.key], true);
     setTimeout(() => showLinked(jump), 60);
     setJump(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [jump, searching, cat, nodes]);
+  }, [jump, searching, cat, sub, nodes]);
 
   async function move(family, idx, dir) {
     const ids = family.skills.map((s) => s.id);
@@ -66,12 +83,20 @@ export default function Library() {
           <h1>Master Library</h1>
           <p className="muted">{skills.length} challenges · {filtered.length !== skills.length ? `${filtered.length} shown` : 'all shown'}</p>
         </div>
-        <button className="btn primary" onClick={() => setEditing({ category: cat === 'all' ? 'Manipulation' : cat })}><Icon name="plus" /> Add challenge</button>
+        <button className="btn primary" onClick={() => setEditing(sub !== 'all' ? { category: sub.split('|')[0], subcategory: sub.split('|')[1] } : { category: cat === 'all' ? 'Manipulation' : cat })}><Icon name="plus" /> Add challenge</button>
       </div>
 
       <div className="toolbar sticky">
         <SearchBox value={q} onChange={setQ} placeholder="Search name, family, target, notes, ID…" />
-        <Seg value={cat} onChange={setCat} options={[{ value: 'all', label: 'All' }, ...CATEGORIES.map((c) => ({ value: c, label: c }))]} />
+        <Seg value={cat} onChange={(v) => { setCat(v); setSub('all'); }} options={[{ value: 'all', label: 'All' }, ...CATEGORIES.map((c) => ({ value: c, label: c }))]} />
+        <select className="select" value={sub} onChange={(e) => setSub(e.target.value)} aria-label="Subcategory">
+          <option value="all">All subcategories</option>
+          {subOptions.map((g) => (
+            <optgroup key={g.category} label={g.category}>
+              {g.subs.map((x) => <option key={x} value={subKey(g.category, x)}>{x}</option>)}
+            </optgroup>
+          ))}
+        </select>
         <DiffSelect value={diff} onChange={setDiff} />
         <select className="select" value={flag} onChange={(e) => setFlag(e.target.value)} aria-label="Filter">
           <option value="all">All challenges</option>
@@ -116,11 +141,11 @@ export default function Library() {
       )}
 
       {!flat && nodes.map((c) => (
-        <Disclosure key={c.key} level={0} open={isOpen(c.key)} onToggle={() => tree.toggle(c.key)}
+        <Disclosure key={c.key} level={0} open={sectionOpen(c.key)} onToggle={() => tree.toggle(c.key)}
           className={`cat-${c.name.toLowerCase()}`}
           header={<><h2>{c.name}</h2><span className="count">{c.subs.reduce((n, s) => n + s.families.reduce((m, f) => m + f.skills.length, 0), 0)}</span></>}>
           {c.subs.map((s) => (
-            <Disclosure key={s.key} level={1} open={isOpen(s.key)} onToggle={() => tree.toggle(s.key)}
+            <Disclosure key={s.key} level={1} open={sectionOpen(s.key)} onToggle={() => tree.toggle(s.key)}
               header={<><h3>{s.name}</h3><span className="count">{s.families.reduce((m, f) => m + f.skills.length, 0)}</span></>}>
               {s.families.map((f) => (
                 <Disclosure key={f.key} level={2} fam={f.name} open={isOpen(f.key)} onToggle={() => tree.toggle(f.key)}
@@ -131,7 +156,7 @@ export default function Library() {
                       <Icon name="edit" size={16} /></button>
                     <button className="btn ghost sm" onClick={(e) => { e.stopPropagation(); setEditing({ category: c.name, subcategory: s.name, family: f.name }); }}>
                       <Icon name="plus" size={18} /> Add step</button></>}>
-                  <SortableList className="skill-list" items={f.skills} enabled={!searching}
+                  <SortableList className="skill-list" items={f.skills} enabled={canOrder(f)}
                     onReorder={(ids) => run(() => api.reorderSkills(ids), `${f.name}: new order saved`)}
                     renderItem={(sk, i, { rowProps, grip }) => (
                       <li key={sk.id} data-skill={sk.id} {...rowProps} className={`skill-row ${rowProps.className || ''}`}>
@@ -154,7 +179,7 @@ export default function Library() {
                         <div className="row-actions">
                           <GifThumb url={sk.gif_url} title={skillLabel(sk)} size={44} />
                           {sk.video_url && <button className="icon-btn accent" aria-label="Play video" onClick={() => setVideo(sk)}><Icon name="play" /></button>}
-                          {!searching && <>
+                          {canOrder(f) && <>
                             <button className="icon-btn" aria-label="Move up" disabled={i === 0} onClick={() => move(f, i, -1)}><Icon name="up" /></button>
                             <button className="icon-btn" aria-label="Move down" disabled={i === f.skills.length - 1} onClick={() => move(f, i, 1)}><Icon name="down" /></button>
                           </>}
@@ -198,6 +223,9 @@ export function SkillEditor({ skill, onClose, onSaved }) {
   // Any family can be chosen: a family is one progression across categories (e.g. 360 doubles belong to 360).
   const homes = familyHomes(skills);
   const fams = [...homes.values()].map((h) => h.name).sort((a, b) => a.localeCompare(b));
+  // Families with steps in the chosen subcategory are listed first, so they are quick to find.
+  const inChosen = (x) => x && x.category === f.category && x.subcategory === f.subcategory;
+  const nearFams = f.subcategory ? [...homes].filter(([k, h]) => inChosen(h) || skills.some((s) => inChosen(s) && (s.family || '').trim().toLowerCase() === k)).map(([, h]) => h.name) : [];
   // Steps already in the chosen family, so a new line can go in the right place.
   const famSteps = f.family.trim() ? familySkills(skills, f.family).filter((s) => s.id !== skill.id) : [];
   const [after, setAfter] = useState('end');
@@ -252,7 +280,7 @@ export function SkillEditor({ skill, onClose, onSaved }) {
             onChange={(v) => setF((x) => ({ ...x, subcategory: v }))} />
         </Field>
         <Field label="Skill family">
-          <PickOrNew value={f.family} options={fams} placeholder="New family name" what="family"
+          <PickOrNew value={f.family} options={fams} first={nearFams} firstLabel={`In ${f.subcategory}`} placeholder="New family name" what="family"
             onChange={(v) => {
               const h = homes.get(v.trim().toLowerCase());
               // New step with no subcategory yet: start from where the family lives (change it for a double, etc.)
@@ -353,8 +381,8 @@ export function SkillEditor({ skill, onClose, onSaved }) {
   );
 }
 
-/** Pick an existing name from a list, or choose "New…" and type one. */
-export function PickOrNew({ value, options, onChange, placeholder, what, disabled }) {
+/** Pick an existing name from a list, or choose "New…" and type one. Names in `first` go in their own group at the top. */
+export function PickOrNew({ value, options, first = [], firstLabel, onChange, placeholder, what, disabled }) {
   const [typing, setTyping] = useState(() => !!value && !options.includes(value));
   if (typing || (value && !options.includes(value))) {
     return (
@@ -369,7 +397,10 @@ export function PickOrNew({ value, options, onChange, placeholder, what, disable
       if (e.target.value === '__new') { setTyping(true); onChange(''); } else onChange(e.target.value);
     }}>
       <option value="">{disabled ? 'Choose a subcategory first' : `Choose a ${what}…`}</option>
-      {options.map((o) => <option key={o} value={o}>{o}</option>)}
+      {first.length > 0 ? <>
+        <optgroup label={firstLabel}>{options.filter((o) => first.includes(o)).map((o) => <option key={o} value={o}>{o}</option>)}</optgroup>
+        <optgroup label="All other families">{options.filter((o) => !first.includes(o)).map((o) => <option key={o} value={o}>{o}</option>)}</optgroup>
+      </> : options.map((o) => <option key={o} value={o}>{o}</option>)}
       <option value="__new">＋ New {what}…</option>
     </select>
   );
